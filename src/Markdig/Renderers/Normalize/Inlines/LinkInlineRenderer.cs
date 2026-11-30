@@ -47,24 +47,25 @@ public class LinkInlineRenderer : NormalizeObjectRenderer<LinkInline>
                 renderer.Write('[').Write(renderer.EscapeTablePipes ? link.Label.Replace("|", "\\|") : link.Label).Write(']');
             }
         }
-        else
+        else if (link.Url is { } url)
         {
-            if (link.Url is { Length: > 0 } url)
+            renderer.Write('(').Write(renderer.EscapeTablePipes
+                ? url.Replace("\\", "\\\\").Replace("|", "\\|") : url);
+
+            if (link.Title is { Length: > 0 })
             {
-                renderer.Write('(').Write(renderer.EscapeTablePipes
-                    ? url.Replace("\\", "\\\\").Replace("|", "\\|") : url);
-
-                if (link.Title is { Length: > 0 })
+                if (url.Length == 0)
                 {
-                    renderer.Write(" \"");
-                    var title = renderer.EscapeTablePipes
-                        ? link.Title.Replace("\\", "\\\\").Replace("|", "\\|") : link.Title;
-                    renderer.Write(title.Replace(@"""", @"\"""));
-                    renderer.Write('"');
+                    renderer.Write("<>");
                 }
-
-                renderer.Write(')');
+                renderer.Write(" \"");
+                var title = renderer.EscapeTablePipes
+                    ? link.Title.Replace("\\", "\\\\").Replace("|", "\\|") : link.Title;
+                renderer.Write(title.Replace(@"""", @"\"""));
+                renderer.Write('"');
             }
+
+            renderer.Write(')');
         }
     }
 }

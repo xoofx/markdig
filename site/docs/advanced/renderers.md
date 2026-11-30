@@ -33,6 +33,8 @@ follow that order. Link reference definitions that an extension creates, such as
 those of footnotes or of headings with auto-identifiers, are not written as
 `[label]: url` lines.
 
+Inline links and images keep empty destinations such as `[text]()` and `![alt]()`. A link with an empty destination and a title is written as `[text](<> "title")`.
+
 Custom text renderers can use `PushHangingIndent(marker)` to emit a marker on the
 first line and an equal number of spaces on continuation lines. Call it at the
 beginning of a line (use `EnsureLine()` if needed), before writing child content,

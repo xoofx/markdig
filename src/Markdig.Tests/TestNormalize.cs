@@ -506,6 +506,15 @@ asdf
         AssertNormalizeNoTrim(@"This is a [link](http://company.com ""Crazy \"" Company"")");
     }
 
+    [TestCase("[link]()")]
+    [TestCase("![image]()")]
+    [TestCase("[link](<> \"title\")")]
+    [TestCase("[label][] and [label]()\n\n[label]: target")]
+    public void PreserveEmptyLinkDestination(string markdown)
+    {
+        AssertNormalizeNoTrim(markdown);
+    }
+
     [Test]
     public void LinkReferenceDefinition()
     {
