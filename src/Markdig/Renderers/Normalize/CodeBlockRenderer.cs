@@ -24,7 +24,9 @@ public class CodeBlockRenderer : NormalizeObjectRenderer<CodeBlock>
     {
         if (obj is FencedCodeBlock fencedCodeBlock)
         {
-            int fencedCharCount = Math.Min(fencedCodeBlock.OpeningFencedCharCount, fencedCodeBlock.ClosingFencedCharCount);
+            int fencedCharCount = fencedCodeBlock.ClosingFencedCharCount > 0
+                ? Math.Min(fencedCodeBlock.OpeningFencedCharCount, fencedCodeBlock.ClosingFencedCharCount)
+                : fencedCodeBlock.OpeningFencedCharCount;
 
             renderer.Write(fencedCodeBlock.FencedChar, fencedCharCount);
             if (fencedCodeBlock.Info != null)
