@@ -90,15 +90,14 @@ public abstract class FrontMatterParser : BlockParser
             c = fullLine.CurrentChar;
             while (c != '\0')
             {
-                c = fullLine.NextChar();
                 if (c == '\n' || c == '\r')
                 {
                     var nc = fullLine.PeekChar();
                     if (c == '\r' && nc == '\n')
                     {
                         c = fullLine.NextChar();
+                        nc = fullLine.PeekChar();
                     }
-                    nc = fullLine.PeekChar();
                     if (nc == FenceChar)
                     {
                         if (fullLine.NextChar() == FenceChar && fullLine.NextChar() == FenceChar && fullLine.NextChar() == FenceChar && (fullLine.NextChar() == '\0' || fullLine.SkipSpacesToEndOfLineOrEndOfDocument()))
@@ -106,16 +105,21 @@ public abstract class FrontMatterParser : BlockParser
                             hasFullYamlFrontMatter = true;
                             break;
                         }
+                        c = fullLine.CurrentChar;
+                        continue;
                     }
-                    else if (AllowDotsFence && nc == '.')
+                    if (AllowDotsFence && nc == '.')
                     {
                         if (fullLine.NextChar() == '.' && fullLine.NextChar() == '.' && fullLine.NextChar() == '.' && (fullLine.NextChar() == '\0' || fullLine.SkipSpacesToEndOfLineOrEndOfDocument()))
                         {
                             hasFullYamlFrontMatter = true;
                             break;
                         }
+                        c = fullLine.CurrentChar;
+                        continue;
                     }
                 }
+                c = fullLine.NextChar();
             }
 
             if (hasFullYamlFrontMatter)
@@ -125,6 +129,7 @@ public abstract class FrontMatterParser : BlockParser
                 block.Column = processor.Column;
                 block.Span.Start = 0;
                 block.Span.End = line.Start;
+                block.OpeningNewLine = line.NewLine;
 
                 // Store the number of matched string into the context
                 processor.NewBlocks.Push(block);
@@ -159,6 +164,7 @@ public abstract class FrontMatterParser : BlockParser
             if (count == 3 && !processor.IsCodeIndent && c.IsWhiteSpaceOrZero() && line.TrimEnd())
             {
                 block.UpdateSpanEnd(line.Start - 1);
+                block.NewLine = line.NewLine;
 
                 // Don't keep the last line
                 return BlockState.BreakDiscard;
