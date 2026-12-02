@@ -92,6 +92,22 @@ public class TestNormalize
         AssertNormalizeNoTrim("````csharp hideNewKeyword=true\npublic void HelloWorld();\n{\n}\n````");
     }
 
+    [TestCase("```csharp\nConsole.WriteLine(1);\n", "```csharp\nConsole.WriteLine(1);\n```")]
+    [TestCase("````markdown\n```csharp\nvar x = 1;\n```\n", "````markdown\n```csharp\nvar x = 1;\n```\n````")]
+    [TestCase("~~~python\nprint(1)\n", "~~~python\nprint(1)\n~~~")]
+    [TestCase("> ```csharp\n> var x = 1;\n\nAfter", "> ```csharp\n> var x = 1;\n> ```\n\nAfter")]
+    [TestCase("```csharp\nvar x = 1;\n`````", "```csharp\nvar x = 1;\n```")]
+    public void UnclosedFencedCodeBlockPreservesDelimiters(string input, string expected)
+    {
+        AssertNormalizeKeepsHtml(input, expected, new MarkdownPipelineBuilder().Build());
+    }
+
+    [Test]
+    public void UnclosedMathBlockPreservesDoubleDollarDelimiters()
+    {
+        AssertNormalizeKeepsHtml("$$\nx + 1\n", "$$\nx + 1\n$$", new MarkdownPipelineBuilder().UseMathematics().Build());
+    }
+
     [Test]
     public void Heading()
     {

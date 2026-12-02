@@ -21,7 +21,9 @@ When you call `document.ToHtml(pipeline)`:
 including empty quotes. For example, `- >` normalizes to `- > ` with the default
 space-after-quote option, rather than dropping the list item. Empty list items
 also retain a trailing space after their marker; normalization is not an exact
-whitespace round-trip.
+whitespace round-trip. Fenced code blocks without a closing fence (terminated by
+EOF or an enclosing block) are written with opening and closing fences matching
+their opening fence length.
 
 With the custom containers extension, a container is written between `:::` fences
 of its original length, with its info and arguments; a container without a closing
