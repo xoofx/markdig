@@ -60,7 +60,7 @@ public class MediaLinkExtension : IMarkdownExtension
 
     private bool TryLinkInlineRenderer(HtmlRenderer renderer, LinkInline linkInline)
     {
-        if (!linkInline.IsImage || linkInline.Url is null)
+        if (!renderer.EnableHtmlForInline || !linkInline.IsImage || linkInline.Url is null)
         {
             return false;
         }
