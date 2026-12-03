@@ -45,6 +45,7 @@ public class TestPlainText
     [TestCase(/* markdownText: */ "![yt](https://www.youtube.com/watch?v=dQw4w9WgXcQ)", /* expected: */ "yt\n", /*extensions*/ "medialinks|advanced")]
     [TestCase(/* markdownText: */ "> [!NOTE]\n> Hello world", /* expected: */ "Note\nHello world\n", /*extensions*/ "alerts|advanced")]
     [TestCase(/* markdownText: */ "> [!WARNING]\n> Watch out", /* expected: */ "Warning\nWatch out\n", /*extensions*/ "alerts|advanced")]
+    [TestCase(/* markdownText: */ "> [!Tip]\n> Helpful hint", /* expected: */ "Tip\nHelpful hint\n", /*extensions*/ "alerts|advanced")]
     [TestCase(/* markdownText: */ "Term\n:   Definition", /* expected: */ "Term\nDefinition\n", /*extensions*/ "definitionlists|advanced")]
     [TestCase(/* markdownText: */ "Term 1\nTerm 2\n:   Def 1\n:   Def 2", /* expected: */ "Term 1\nTerm 2\nDef 1\nDef 2\n", /*extensions*/ "definitionlists|advanced")]
     [TestCase(/* markdownText: */ "^^^\nBody\n^^^ Caption", /* expected: */ "Body\nCaption\n", /*extensions*/ "figures|advanced")]
