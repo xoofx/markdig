@@ -120,6 +120,16 @@ public class TestTableOfContents
     }
 
     [Test]
+    public void RendersMediaLinksAsPlainTextInEntries()
+    {
+        var pipeline = new MarkdownPipelineBuilder().UseAutoIdentifiers().UseMediaLinks().UseTableOfContents().Build();
+
+        string html = Markdown.ToHtml("[TOC]\n\n# Demo ![clip](clip.mp4)\n", pipeline);
+
+        Assert.That(html, Does.StartWith("<nav class=\"toc\" role=\"doc-toc\">\n<ul>\n<li><a href=\"#demo-clip\">Demo clip</a></li>\n</ul>\n</nav>\n"));
+    }
+
+    [Test]
     public void RendersPlainText()
     {
         Assert.AreEqual("Use the <T> & co\nBar\nUse the <T> & co\nBar\n", Markdown.ToPlainText("[TOC]\n\n# Use *the* `<T>` & co\n## Bar\n", s_pipeline));
