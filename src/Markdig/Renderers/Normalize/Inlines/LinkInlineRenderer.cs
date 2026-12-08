@@ -33,7 +33,9 @@ public class LinkInlineRenderer : NormalizeObjectRenderer<LinkInline>
 
         if (link.Label != null)
         {
-            if (link.FirstChild is LiteralInline literal && literal.Content.Length == link.Label.Length && literal.Content.Match(link.Label))
+            // The text of a collapsed or shortcut link is its label, so it must be a single literal equal to the label
+            if (link.FirstChild is LiteralInline literal && literal.NextSibling is null &&
+                literal.Content.Length == link.Label.Length && literal.Content.Match(link.Label))
             {
                 // collapsed reference and shortcut links
                 if (!link.IsShortcut)
@@ -47,24 +49,18 @@ public class LinkInlineRenderer : NormalizeObjectRenderer<LinkInline>
                 renderer.Write('[').Write(renderer.EscapeTablePipes ? link.Label.Replace("|", "\\|") : link.Label).Write(']');
             }
         }
-        else
+        else if (link.Url is { } url)
         {
-            if (link.Url is { Length: > 0 } url)
+            // An empty destination followed by a title needs angle brackets, otherwise the title is parsed as the destination
+            var title = link.Title;
+            renderer.Write('(').Write(NormalizeLinkFormatter.FormatDestination(url, title is not null, renderer.EscapeTablePipes));
+
+            if (title is not null)
             {
-                renderer.Write('(').Write(renderer.EscapeTablePipes
-                    ? url.Replace("\\", "\\\\").Replace("|", "\\|") : url);
-
-                if (link.Title is { Length: > 0 })
-                {
-                    renderer.Write(" \"");
-                    var title = renderer.EscapeTablePipes
-                        ? link.Title.Replace("\\", "\\\\").Replace("|", "\\|") : link.Title;
-                    renderer.Write(title.Replace(@"""", @"\"""));
-                    renderer.Write('"');
-                }
-
-                renderer.Write(')');
+                renderer.Write(' ').Write(NormalizeLinkFormatter.FormatTitle(title, renderer.EscapeTablePipes));
             }
+
+            renderer.Write(')');
         }
     }
 }
