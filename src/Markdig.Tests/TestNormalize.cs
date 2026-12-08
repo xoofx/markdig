@@ -127,6 +127,32 @@ public class TestNormalize
         Assert.AreEqual("```\nx\n```", writer.ToString());
     }
 
+    [TestCase("```a&#96;b\nx\n```", "```a&#96;b\nx\n```", "a`b", "")]
+    [TestCase("~~~a&#96;b\nx\n~~~", "~~~a`b\nx\n~~~", "a`b", "")]
+    [TestCase("~~~a&#32;b\nx\n~~~", "~~~a&#32;b\nx\n~~~", "a b", "")]
+    [TestCase("```a&#9;b\nx\n```", "```a&#9;b\nx\n```", "a\tb", "")]
+    [TestCase("~~~ ~\nx\n~~~", "~~~ ~\nx\n~~~", "~", "")]
+    [TestCase("```a\\\\*b\nx\n```", "```a\\\\*b\nx\n```", "a\\*b", "")]
+    [TestCase("```c&#92;\nx\n```", "```c\\\\\nx\n```", "c\\", "")]
+    [TestCase("```a&amp;copy;\nx\n```", "```a&amp;copy;\nx\n```", "a&copy;", "")]
+    [TestCase("~~~a\\&amp;\nx\n~~~", "~~~a&amp;amp;\nx\n~~~", "a&amp;", "")]
+    [TestCase("```js x&#96;y &#32;z\nx\n```", "```js x&#96;y  z\nx\n```", "js", "x`y  z")]
+    [TestCase("```csharp hideNewKeyword=true\nx\n```", "```csharp hideNewKeyword=true\nx\n```", "csharp", "hideNewKeyword=true")]
+    public void FencedCodeInfoAndArgumentsParseBack(string input, string expected, string info, string arguments)
+    {
+        var pipeline = new MarkdownPipelineBuilder().Build();
+
+        var block = Markdown.Parse(input, pipeline).Descendants<FencedCodeBlock>().Single();
+        Assert.AreEqual(info, block.Info);
+        Assert.AreEqual(arguments, block.Arguments);
+
+        AssertNormalizeKeepsHtml(input, expected, pipeline);
+
+        var reparsed = Markdown.Parse(expected, pipeline).Descendants<FencedCodeBlock>().Single();
+        Assert.AreEqual(info, reparsed.Info);
+        Assert.AreEqual(arguments, reparsed.Arguments);
+    }
+
     [Test]
     public void UnclosedMathBlockPreservesDoubleDollarDelimiters()
     {

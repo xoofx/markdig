@@ -114,7 +114,11 @@ internal static class NormalizeLinkFormatter
         return builder.ToString();
     }
 
-    private static void AppendCharacter(StringBuilder builder, string text, int index, bool escapeTablePipes)
+    /// <summary>
+    /// Appends the character at <paramref name="index"/>, written as <c>&amp;amp;</c> when it is a <c>&amp;</c> that
+    /// would start an entity, and as <c>\|</c> for a pipe when <paramref name="escapeTablePipes"/> is set.
+    /// </summary>
+    internal static void AppendCharacter(StringBuilder builder, string text, int index, bool escapeTablePipes)
     {
         char c = text[index];
         if (c == '|' && escapeTablePipes)
