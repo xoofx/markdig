@@ -41,9 +41,43 @@ public class TestPlainText
     [TestCase(/* markdownText: */ "| Header1 | Header2 | Header3 |\n|--|--|--|\nt**es**t|value2|value3", /* expected: */ "Header1 Header2 Header3 test value2 value3","pipetables")]
     [TestCase(/* markdownText: */ "foo[^1]\n\n[^1]: bar", /* expected: */ "foo\nbar\n", /*extensions*/ "footnotes|advanced")]
     [TestCase(/* markdownText: */ "foo[^1] bar[^2] baz[^1]\n\n[^1]: one\n\n[^2]: two", /* expected: */ "foo bar baz\none\ntwo\n", /*extensions*/ "footnotes|advanced")]
+    [TestCase(/* markdownText: */ "![clip](clip.mp4)", /* expected: */ "clip\n", /*extensions*/ "medialinks|advanced")]
+    [TestCase(/* markdownText: */ "![yt](https://www.youtube.com/watch?v=dQw4w9WgXcQ)", /* expected: */ "yt\n", /*extensions*/ "medialinks|advanced")]
+    [TestCase(/* markdownText: */ "> [!NOTE]\n> Hello world", /* expected: */ "Note\nHello world\n", /*extensions*/ "alerts|advanced")]
+    [TestCase(/* markdownText: */ "> [!WARNING]\n> Watch out", /* expected: */ "Warning\nWatch out\n", /*extensions*/ "alerts|advanced")]
+    [TestCase(/* markdownText: */ "> [!Tip]\n> Helpful hint", /* expected: */ "Tip\nHelpful hint\n", /*extensions*/ "alerts|advanced")]
+    [TestCase(/* markdownText: */ "Term\n:   Definition", /* expected: */ "Term\nDefinition\n", /*extensions*/ "definitionlists|advanced")]
+    [TestCase(/* markdownText: */ "Term 1\nTerm 2\n:   Def 1\n:   Def 2", /* expected: */ "Term 1\nTerm 2\nDef 1\nDef 2\n", /*extensions*/ "definitionlists|advanced")]
+    [TestCase(/* markdownText: */ "^^^\nBody\n^^^ Caption", /* expected: */ "Body\nCaption\n", /*extensions*/ "figures|advanced")]
+    [TestCase(/* markdownText: */ "^^ Footer text", /* expected: */ "Footer text\n", /*extensions*/ "footers|advanced")]
     public void TestPlainWithExtensions(string markdownText, string expected, string extensions)
     {
         TestParser.TestSpec(markdownText, expected, extensions, plainText: true);
+    }
+
+    // Blocks of extensions keep their paragraphs on separate lines without HTML
+    [TestCase("^^^\nBody\n^^^ Caption", "Body\nCaption\n", "figures")]
+    [TestCase("- ^^^\n  Body\n  ^^^\n  Tail", "Body\nTail\n", "figures")]
+    [TestCase("^^ Footer text", "Footer text\n", "footers")]
+    [TestCase("^^ One\n^^\n^^ Two", "One\nTwo\n", "footers")]
+    [TestCase("Term\n:   Definition\n\nAfter", "Term\nDefinition\nAfter\n", "definitionlists")]
+    [TestCase("> [!NOTE]\n> Hello world", "Note\nHello world\n", "alerts")]
+    [TestCase("R&D is *R&D*\n\n*[R&D]: Research", "R&D is R&D\n", "abbreviations")]
+    // Characters that HTML would escape are kept as they are
+    [TestCase("`a < b & \"c\"`", "a < b & \"c\"\n", "pipetables")]
+    [TestCase("~~~mermaid\nA[\"x & y\"] --> B\n~~~", "A[\"x & y\"] --> B\n", "diagrams")]
+    public void TestPlainWithExtensionsExactOutput(string markdownText, string expected, string extensions)
+    {
+        var pipeline = new MarkdownPipelineBuilder().Configure(extensions).Build();
+        Assert.That(Markdown.ToPlainText(markdownText, pipeline), Is.EqualTo(expected));
+    }
+
+    // The label of an abbreviation is text of the document, so it is escaped like any literal
+    [Test]
+    public void TestAbbreviationLabelIsEscapedInHtml()
+    {
+        var pipeline = new MarkdownPipelineBuilder().UseAbbreviations().Build();
+        Assert.That(Markdown.ToHtml("R&D\n\n*[R&D]: Research", pipeline), Is.EqualTo("<p><abbr title=\"Research\">R&amp;D</abbr></p>\n"));
     }
 
     public static void TestSpec(string markdownText, string expected, string extensions, string context = null)
