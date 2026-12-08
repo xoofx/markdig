@@ -101,6 +101,43 @@ public class TestAutoLinks
         Assert.That(html, Is.EqualTo(expected + "\n"));
     }
 
+    // Expected outputs are those of the walk over all previous inlines, before it reused the result of the previous walk
+    [TestCase("<a href=\"x\">http://a.com http://b.com</a> http://c.com", "<p><a href=\"x\">http://a.com http://b.com</a> <a href=\"http://c.com\">http://c.com</a></p>")]
+    [TestCase("<a href=\"x\">http://a.com http://b.com", "<p><a href=\"x\">http://a.com http://b.com</p>")]
+    [TestCase("[http://a.com](u) http://b.com [x](v) http://c.com", "<p><a href=\"u\">http://a.com</a> <a href=\"http://b.com\">http://b.com</a> <a href=\"v\">x</a> <a href=\"http://c.com\">http://c.com</a></p>")]
+    [TestCase("*<a href=\"x\">* http://a.com http://b.com", "<p><em><a href=\"x\"></em> http://a.com http://b.com</p>")]
+    [TestCase("[[a](u) http://a.com ](v) http://b.com", "<p>[<a href=\"u\">a</a> <a href=\"http://a.com\">http://a.com</a> ](v) <a href=\"http://b.com\">http://b.com</a></p>")]
+    [TestCase("<a href=\"x\">[t](u) http://a.com</a> http://b.com", "<p><a href=\"x\"><a href=\"u\">t</a> http://a.com</a> <a href=\"http://b.com\">http://b.com</a></p>")]
+    [TestCase("[<a href=\"x\">](u) http://a.com http://b.com", "<p><a href=\"u\"><a href=\"x\"></a> <a href=\"http://a.com\">http://a.com</a> <a href=\"http://b.com\">http://b.com</a></p>")]
+    [TestCase("x <a href=\"x\">\nhttp://a.com\n</a>\nhttp://b.com http://c.com", "<p>x <a href=\"x\">\nhttp://a.com\n</a>\n<a href=\"http://b.com\">http://b.com</a> <a href=\"http://c.com\">http://c.com</a></p>")]
+    [TestCase("x <a href=\"x\">\n*http://a.com\n</a> http://b.com", "<p>x <a href=\"x\">\n*http://a.com\n</a> <a href=\"http://b.com\">http://b.com</a></p>")]
+    [TestCase("*a http://a.com <a href=\"x\"> http://b.com* http://c.com", "<p><em>a <a href=\"http://a.com\">http://a.com</a> <a href=\"x\"> http://b.com</em> http://c.com</p>")]
+    [TestCase("[a http://a.com] http://b.com <a> http://c.com </A> http://d.com", "<p>[a http://a.com] <a href=\"http://b.com\">http://b.com</a> <a> http://c.com </A> <a href=\"http://d.com\">http://d.com</a></p>")]
+    [TestCase("**x [y](<a>) http://a.com** <A href=1>http://b.com", "<p><strong>x <a href=\"a\">y</a> <a href=\"http://a.com\">http://a.com</a></strong> <A href=1>http://b.com</p>")]
+    [TestCase("_[http://a.com <a>](u)_ http://b.com", "<p><em><a href=\"u\">http://a.com <a></a></em> <a href=\"http://b.com\">http://b.com</a></p>")]
+    public void TestNoLinkInsidePendingHtmlLink(string markdown, string expected)
+    {
+        var html = Markdown.ToHtml(markdown, new MarkdownPipelineBuilder().UseAutoLinks().Build());
+
+        Assert.That(html, Is.EqualTo(expected + "\n"));
+    }
+
+    [TestCase("", 3000)]
+    [TestCase("<a href=\"x\">", 0)]
+    [TestCase("<a href=\"x\"></a> *", 3000)]
+    public void TestManyLinksInOneParagraph(string prefix, int expectedLinks)
+    {
+        var markdown = new StringBuilder(prefix);
+        for (int i = 0; i < 3000; i++)
+        {
+            markdown.Append(i % 100 == 99 ? "\n" : " ").Append("http://a").Append(i).Append(".com");
+        }
+
+        var document = Markdown.Parse(markdown.ToString(), new MarkdownPipelineBuilder().UseAutoLinks().Build());
+
+        Assert.That(document.Descendants<LinkInline>().Count(link => link.IsAutoLink), Is.EqualTo(expectedLinks));
+    }
+
     [Test]
     public void TestCustomValidPreviousCharacters()
     {

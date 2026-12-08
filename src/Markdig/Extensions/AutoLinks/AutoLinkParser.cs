@@ -253,34 +253,12 @@ public class AutoLinkParser : InlineParser
         return true;
     }
 
-    private static bool IsAutoLinkValidInCurrentContext(InlineProcessor processor, ref ValueStringBuilder pendingEmphasis)
+    private bool IsAutoLinkValidInCurrentContext(InlineProcessor processor, ref ValueStringBuilder pendingEmphasis)
     {
-        // Case where there is a pending HtmlInline <a>
-        var currentInline = processor.Inline;
-        while (currentInline != null)
-        {
-            if (currentInline is HtmlInline htmlInline)
-            {
-                // If we have a </a> we don't expect nested <a>
-                if (htmlInline.Tag.StartsWith("</a", StringComparison.OrdinalIgnoreCase))
-                {
-                    break;
-                }
-
-                // If there is a pending <a>, we can't allow a link
-                if (htmlInline.Tag.StartsWith("<a", StringComparison.OrdinalIgnoreCase))
-                {
-                    return false;
-                }
-            }
-
-            // Check previous sibling and parents in the tree
-            currentInline = currentInline.PreviousSibling ?? currentInline.Parent;
-        }
-
         // Check that we don't have any pending brackets opened (where we could have a possible markdown link)
         // NOTE: This assume that [ and ] are used for links, otherwise autolink will not work properly
-        currentInline = processor.Inline;
+        // It only walks the parents, so it comes before the walk over the previous siblings.
+        var currentInline = processor.Inline;
         int countBrackets = 0;
         while (currentInline != null)
         {
@@ -309,6 +287,67 @@ public class AutoLinkParser : InlineParser
             currentInline = currentInline.Parent;
         }
 
-        return countBrackets <= 0;
+        return countBrackets <= 0 && !IsInsideHtmlLink(processor);
+    }
+
+    /// <summary>
+    /// Finds whether a pending <c>&lt;a&gt;</c> HtmlInline comes before the current inline, by walking its previous
+    /// siblings and parents up to the first <c>&lt;a</c> or <c>&lt;/a</c> tag.
+    /// </summary>
+    private bool IsInsideHtmlLink(InlineProcessor processor)
+    {
+        var startInline = processor.Inline;
+        if (startInline is null)
+        {
+            return false;
+        }
+
+        // The walk stops at the start of the previous walk of the same leaf block, if it reaches it, and takes its
+        // result: the inlines before it do not change while the leaf is parsed, so a paragraph full of links is
+        // walked once instead of once per link. The start of a walk that is later moved into a closed link is not
+        // reached any more, and the walk then goes on to the start of the leaf.
+        var previousWalk = processor.ParserStates[Index] as HtmlLinkWalk;
+        bool isInsideHtmlLink = false;
+        var currentInline = startInline;
+        while (currentInline != null)
+        {
+            if (previousWalk is not null && ReferenceEquals(currentInline, previousWalk.Start))
+            {
+                isInsideHtmlLink = previousWalk.IsInsideHtmlLink;
+                break;
+            }
+
+            if (currentInline is HtmlInline htmlInline)
+            {
+                // If we have a </a> we don't expect nested <a>
+                if (htmlInline.Tag.StartsWith("</a", StringComparison.OrdinalIgnoreCase))
+                {
+                    break;
+                }
+
+                // If there is a pending <a>, we can't allow a link
+                if (htmlInline.Tag.StartsWith("<a", StringComparison.OrdinalIgnoreCase))
+                {
+                    isInsideHtmlLink = true;
+                    break;
+                }
+            }
+
+            // Check previous sibling and parents in the tree
+            currentInline = currentInline.PreviousSibling ?? currentInline.Parent;
+        }
+
+        previousWalk ??= new HtmlLinkWalk();
+        previousWalk.Start = startInline;
+        previousWalk.IsInsideHtmlLink = isInsideHtmlLink;
+        processor.ParserStates[Index] = previousWalk;
+        return isInsideHtmlLink;
+    }
+
+    private sealed class HtmlLinkWalk
+    {
+        public Inline? Start;
+
+        public bool IsInsideHtmlLink;
     }
 }
