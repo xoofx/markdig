@@ -33,6 +33,12 @@ public class TestSetextHeading
     [TestCase("> h1  \n> h1 l2\n> ---\n")]
     [TestCase(">h1\n>h1 l2\n>---")]
     [TestCase("> h1\nh1 l2\n> ===")]
+    [TestCase("> h1\n> ===  \n> p")]
+    [TestCase("> h1\n> ---\t\r\n>\r\n> p\r\n")]
+    [TestCase("- h1\n  ---\t\n  p")]
+    [TestCase("1. h1\n   ===  \n\n   p\n")]
+    [TestCase("> h1\n> ===  \r> p")]
+    [TestCase("\n[a]: /r\nh1\n===  \np")]
     public void TestInQuoteBlock(string value)
     {
         RoundTrip(value);
