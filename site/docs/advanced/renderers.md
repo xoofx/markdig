@@ -23,7 +23,9 @@ space-after-quote option, rather than dropping the list item. Empty list items
 also retain a trailing space after their marker; normalization is not an exact
 whitespace round-trip.
 
-With the custom containers extension, a container is written between `:::` fences
+A fenced code block is written between fences of its opening length; a block
+without a closing fence, ended by the end of the document or of its container,
+gets one. With the custom containers extension, a container is written between `:::` fences
 of its original length, with its info and arguments; a container without a closing
 fence gets one. With the footnotes extension, references are written as `[^label]`
 and footnotes as `[^label]: content`, with continuation lines indented by four

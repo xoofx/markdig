@@ -24,7 +24,7 @@ public class CodeBlockRenderer : NormalizeObjectRenderer<CodeBlock>
     {
         if (obj is FencedCodeBlock fencedCodeBlock)
         {
-            int fencedCharCount = Math.Min(fencedCodeBlock.OpeningFencedCharCount, fencedCodeBlock.ClosingFencedCharCount);
+            int fencedCharCount = GetFenceLength(fencedCodeBlock);
 
             renderer.Write(fencedCodeBlock.FencedChar, fencedCharCount);
             if (fencedCodeBlock.Info != null)
@@ -55,5 +55,43 @@ public class CodeBlockRenderer : NormalizeObjectRenderer<CodeBlock>
         }
 
         renderer.FinishBlock(renderer.Options.EmptyLineAfterCodeBlock);
+    }
+
+    /// <summary>
+    /// Gets the length of both fences: the opening length, as a closing fence is never shorter and a block ended by
+    /// the end of the document or of its container has none, made longer than any line of the code that would close
+    /// it once written without the indent of the opening fence.
+    /// </summary>
+    private static int GetFenceLength(FencedCodeBlock block)
+    {
+        char fenceChar = block.FencedChar;
+        int length = block.OpeningFencedCharCount;
+        if (length < 3 && fenceChar is '`' or '~')
+        {
+            length = 3;
+        }
+
+        var lines = block.Lines;
+        for (int i = 0; i < lines.Count; i++)
+        {
+            var line = lines.Lines[i].Slice;
+            int indent = 0;
+            while (indent < 4 && line.CurrentChar == ' ')
+            {
+                indent++;
+                line.NextChar();
+            }
+
+            if (indent < 4 && line.CurrentChar == fenceChar)
+            {
+                int count = line.CountAndSkipChar(fenceChar);
+                if (count >= length && line.IsEmptyOrWhitespace())
+                {
+                    length = count + 1;
+                }
+            }
+        }
+
+        return length;
     }
 }
