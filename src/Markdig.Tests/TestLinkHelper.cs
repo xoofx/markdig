@@ -393,6 +393,22 @@ public class TestLinkHelper
         }
     }
 
+    [Test]
+    public void TestLinkReferenceDefinitionGroupAddsADefinitionOnce()
+    {
+        var group = new LinkReferenceDefinitionGroup();
+        var link = new LinkReferenceDefinition("a", "/a", null);
+        var other = new LinkReferenceDefinition("a", "/other", null);
+
+        group.Set("a", link);
+        group.Set("a", link);
+        group.Set("a", other);
+
+        Assert.AreEqual(2, group.Count);
+        Assert.AreSame(group, link.Parent);
+        Assert.AreSame(link, group.Links["a"]);
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void TestManyConsecutiveLinkReferenceDefinitions(bool trackTrivia)
