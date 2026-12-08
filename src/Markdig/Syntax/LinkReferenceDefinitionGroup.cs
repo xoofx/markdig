@@ -40,7 +40,9 @@ public class LinkReferenceDefinitionGroup : ContainerBlock
     public void Set(string label, LinkReferenceDefinition link)
     {
         if (link is null) ThrowHelper.ArgumentNullException(nameof(link));
-        if (!Contains(link))
+        // A new definition has no parent yet: the linear search of the children, which would make many definitions
+        // quadratic, is only for a definition already attached to a block.
+        if (link.Parent is null || (!ReferenceEquals(link.Parent, this) && !Contains(link)))
         {
             Add(link);
             Links.TryAdd(label, link);

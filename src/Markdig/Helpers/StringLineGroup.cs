@@ -191,20 +191,49 @@ public struct StringLineGroup : IEnumerable
         }
     }
 
-    internal SourceSpan ConvertToAbsoluteSpan(SourceSpan span)
+    /// <summary>
+    /// Iterates the lines from the line at <paramref name="lineIndex"/>, whose characters (with their newlines) up
+    /// to the last line count <paramref name="charCount"/>, without summing their length again.
+    /// </summary>
+    internal readonly Iterator ToCharIterator(int lineIndex, int charCount)
     {
-        if (span.IsEmpty || Count == 0) return span;
+        return new Iterator(this, lineIndex, charCount - 1);
+    }
 
-        var startPosition = GetAbsolutePosition(span.Start);
-        var endPosition = GetAbsolutePosition(span.End);
+    /// <summary>
+    /// Counts the characters of the lines from <paramref name="fromLine"/> to <paramref name="toLine"/> (excluded),
+    /// with their newlines.
+    /// </summary>
+    internal readonly int GetCharCount(int fromLine, int toLine)
+    {
+        int count = 0;
+        for (int i = fromLine; i < toLine; i++)
+        {
+            ref StringSlice slice = ref Lines[i].Slice;
+            count += slice.Length + slice.NewLine.Length();
+        }
+        return count;
+    }
+
+    internal SourceSpan ConvertToAbsoluteSpan(SourceSpan span) => ConvertToAbsoluteSpan(span, 0);
+
+    /// <summary>
+    /// Converts a span relative to the start of the line at <paramref name="firstLine"/> into a position in the source.
+    /// </summary>
+    internal SourceSpan ConvertToAbsoluteSpan(SourceSpan span, int firstLine)
+    {
+        if (span.IsEmpty || Count <= firstLine) return span;
+
+        var startPosition = GetAbsolutePosition(span.Start, firstLine);
+        var endPosition = GetAbsolutePosition(span.End, firstLine);
 
         return new SourceSpan(startPosition, endPosition);
     }
 
-    private int GetAbsolutePosition(int position)
+    private int GetAbsolutePosition(int position, int firstLine)
     {
         int offset = 0;
-        for (int i = 0; i < Count; i++)
+        for (int i = firstLine; i < Count; i++)
         {
             ref StringSlice slice = ref Lines[i].Slice;
             var lineLength = slice.Length + slice.NewLine.Length();
@@ -315,6 +344,18 @@ public struct StringLineGroup : IEnumerable
             SkipChar();
         }
 
+        internal Iterator(StringLineGroup stringLineGroup, int lineIndex, int end)
+        {
+            _lines = stringLineGroup;
+            Start = -1;
+            _offset = -1;
+            SliceIndex = lineIndex;
+            CurrentChar = '\0';
+            End = end;
+            _currentSlice = _lines.Lines[lineIndex].Slice;
+            SkipChar();
+        }
+
         /// <summary>
         /// Gets or sets the start.
         /// </summary>
@@ -339,6 +380,12 @@ public struct StringLineGroup : IEnumerable
         /// Gets or sets the slice index.
         /// </summary>
         public int SliceIndex { get; private set; }
+
+        /// <summary>
+        /// The position of the current character in the line at <see cref="SliceIndex"/>, or -1 on the newline that
+        /// ends the line before it.
+        /// </summary>
+        internal readonly int Offset => _offset;
 
         /// <summary>
         /// Performs the remaining operation.
