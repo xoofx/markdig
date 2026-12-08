@@ -1262,10 +1262,9 @@ public static class LinkHelper
                 if (newLineCount > 0)
                 {
                     text = saved;
-                    SkipRestOfLine(ref text, out _);
                     title = null;
                     titleSpan = SourceSpan.Empty;
-                    return true;
+                    return SkipRestOfLine(ref text, out _, out _);
                 }
 
                 return false;
@@ -1275,7 +1274,9 @@ public static class LinkHelper
         {
             if (text.IsEmpty || newLineCount > 0)
             {
-                return true;
+                // Only spaces and tabs may follow the url on its line
+                var restOfLine = saved;
+                return SkipRestOfLine(ref restOfLine, out _, out _);
             }
         }
 
@@ -1293,10 +1294,9 @@ public static class LinkHelper
             if (newLineCount > 0 && title != null)
             {
                 text = saved;
-                SkipRestOfLine(ref text, out _);
                 title = null;
                 titleSpan = SourceSpan.Empty;
-                return true;
+                return SkipRestOfLine(ref text, out _, out _);
             }
 
             label = null;
@@ -1315,9 +1315,12 @@ public static class LinkHelper
 
     /// <summary>
     /// Skips the spaces and tabs left on the current line and the line break after them.
-    /// Returns the position of the last skipped space or tab.
+    /// Returns <c>false</c> if the line has other characters, which can't follow a url.
     /// </summary>
-    private static int SkipRestOfLine<T>(ref T text, out NewLine newLine) where T : ICharIterator
+    /// <param name="text">The text, positioned after the url.</param>
+    /// <param name="lastTrivia">The position of the last skipped space or tab.</param>
+    /// <param name="newLine">The line break after the url.</param>
+    private static bool SkipRestOfLine<T>(ref T text, out int lastTrivia, out NewLine newLine) where T : ICharIterator
     {
         newLine = NewLine.None;
         var c = text.CurrentChar;
@@ -1325,7 +1328,12 @@ public static class LinkHelper
         {
             c = text.NextChar();
         }
-        int lastTrivia = text.Start - 1;
+        lastTrivia = text.Start - 1;
+
+        if (c != '\0' && c != '\r' && c != '\n')
+        {
+            return false;
+        }
 
         if (c == '\r')
         {
@@ -1343,7 +1351,7 @@ public static class LinkHelper
             text.SkipChar();
         }
 
-        return lastTrivia;
+        return true;
     }
 
     /// <summary>
@@ -1447,7 +1455,11 @@ public static class LinkHelper
                 if (newLineCount > 0)
                 {
                     text = saved;
-                    triviaBeforeTitle = new SourceSpan(triviaBeforeTitleStart, SkipRestOfLine(ref text, out newLine));
+                    if (!SkipRestOfLine(ref text, out int lastTrivia, out newLine))
+                    {
+                        return false;
+                    }
+                    triviaBeforeTitle = new SourceSpan(triviaBeforeTitleStart, lastTrivia);
                     triviaAfterTitle = new SourceSpan(text.Start, text.Start - 1);
                     title = null;
                     titleEnclosingCharacter = '\0';
@@ -1463,6 +1475,13 @@ public static class LinkHelper
         {
             if (text.IsEmpty || newLineCount > 0)
             {
+                // Only spaces and tabs may follow the url on its line
+                var restOfLine = saved;
+                if (!SkipRestOfLine(ref restOfLine, out _, out _))
+                {
+                    return false;
+                }
+
                 // If we have an end of line, we need to remove it from the trivia
                 triviaBeforeTitle.End -= newLine.Length();
                 triviaAfterTitle = new SourceSpan(text.Start, text.Start - 1);
@@ -1485,7 +1504,11 @@ public static class LinkHelper
             if (newLineCount > 0 && title != null)
             {
                 text = saved;
-                triviaBeforeTitle = new SourceSpan(triviaBeforeTitleStart, SkipRestOfLine(ref text, out newLine));
+                if (!SkipRestOfLine(ref text, out int lastTrivia, out newLine))
+                {
+                    return false;
+                }
+                triviaBeforeTitle = new SourceSpan(triviaBeforeTitleStart, lastTrivia);
                 triviaAfterTitle = new SourceSpan(text.Start, text.Start - 1);
                 title = null;
                 titleEnclosingCharacter = '\0';

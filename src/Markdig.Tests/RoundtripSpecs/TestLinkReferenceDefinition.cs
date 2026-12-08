@@ -217,6 +217,11 @@ public class TestLinkReferenceDefinition
     [TestCase("[a]: /r \n(t")]
     [TestCase("[a]: /r \n\"t\" ok\n")]
     [TestCase("[a]: /r\r\n(t\r\n")]
+    [TestCase("[a]: /r\n(t(u))\n")]
+    [TestCase("[a]:\r\n/r \t\r(t")]
+    [TestCase("\n[a]: /r\n(t")]
+    [TestCase("[a]: /r\n(t\n\n")]
+    [TestCase("\n\n[a]: /r\n[b]: /s\nnext\n\n\nafter\n")]
     public void TestUnclosedTitleOnNextLine(string value)
     {
         RoundTrip(value);
