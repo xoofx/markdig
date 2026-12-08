@@ -108,6 +108,29 @@ public class TestLinkHelper
         Assert.AreEqual(isValid, LinkHelper.TryParseTitleTrivia(ref text, out _, out _));
     }
 
+    // A failed destination or title must stop where it becomes invalid instead of scanning the rest of the text
+    [Test]
+    public void TestInvalidUrlAndTitleStopEarly()
+    {
+        var tail = new string('a', 1000) + ")";
+
+        var text = new StringSlice(new string('(', 33) + tail);
+        Assert.False(LinkHelper.TryParseUrl(ref text, out _, out _));
+        Assert.AreEqual(32, text.Start);
+
+        text = new StringSlice(new string('(', 33) + tail);
+        Assert.False(LinkHelper.TryParseUrlTrivia(ref text, out _, out _));
+        Assert.AreEqual(32, text.Start);
+
+        text = new StringSlice("(a(" + tail);
+        Assert.False(LinkHelper.TryParseTitle(ref text, out _, out _));
+        Assert.AreEqual(2, text.Start);
+
+        text = new StringSlice("(a(" + tail);
+        Assert.False(LinkHelper.TryParseTitleTrivia(ref text, out _, out _));
+        Assert.AreEqual(2, text.Start);
+    }
+
     [Test]
     public void TestTitleMultiline()
     {
