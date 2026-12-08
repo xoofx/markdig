@@ -1,6 +1,7 @@
 using System.Text;
 
 using Markdig.Extensions.AutoLinks;
+using Markdig.Extensions.Tables;
 using Markdig.Helpers;
 using Markdig.Parsers;
 using Markdig.Syntax;
@@ -133,6 +134,33 @@ public class TestAutoLinks
         }
     }
 
+    // GFM pipe tables unescape the pipes of a row, which maps the positions of the inlines back to the source
+    [TestCase("| a | b |\n|---|---|\n| with \\| pipe http://a.com | then \\| www.b.com |\n")]
+    [TestCase("| a \\| http://a.com |\n|---|\n| \\|\\| tel:+1 the \\| mailto:a@b.com |\n")]
+    public void TestPossibleMatchSearchKeepsSyntaxTreeInGfmPipeTables(string markdown)
+    {
+        AssertSameSyntaxTreeAsWithoutSearch(markdown, builder => builder
+            .UsePreciseSourceLocation()
+            .UseAutoLinks()
+            .UsePipeTables(new PipeTableOptions { UseGfmRules = true }));
+    }
+
+    // Only the schemes of the registered opening characters stop the literal
+    [Test]
+    public void TestPossibleMatchOnlyAtRegisteredOpeningCharacters()
+    {
+        var parser = new AutoLinkParser(new AutoLinkOptions()) { OpeningCharacters = ['w'] };
+        var builder = new MarkdownPipelineBuilder();
+        builder.InlineParsers.Add(parser);
+        var pipeline = builder.Build();
+        var processor = new InlineProcessor(new MarkdownDocument(), pipeline.InlineParsers, false, null);
+
+        var slice = new StringSlice("a http://a.com www.b.com");
+        processor.LiteralInlineParser.Match(processor, ref slice, searchPossibleMatches: true);
+        Assert.That(slice.Start, Is.EqualTo(15));
+        Assert.That(Markdown.ToHtml("a http://a.com www.b.com", pipeline), Is.EqualTo("<p>a http://a.com <a href=\"http://www.b.com\">www.b.com</a></p>\n"));
+    }
+
     // The scheme of a link contains opening characters of another parser, at which the literal parser stops.
     [TestCase("a mailto:a@b.com b", "<p>a <a href=\"mailto:a@b.com\">a@b.com</a> b</p>")]
     [TestCase("a http://a.com b https://b.com c", "<p>a <a href=\"http://a.com\">http://a.com</a> b <a href=\"https://b.com\">https://b.com</a> c</p>")]
@@ -222,12 +250,42 @@ public class TestAutoLinks
         var processor = new InlineProcessor(new MarkdownDocument(), pipeline.InlineParsers, false, null);
 
         var slice = new StringSlice("a www.b.com");
-        processor.LiteralInlineParser.Match(processor, ref slice);
+        processor.LiteralInlineParser.Match(processor, ref slice, searchPossibleMatches: true);
         Assert.That(slice.Start, Is.EqualTo(2));
 
         slice = new StringSlice("a wwwxb.com");
-        processor.LiteralInlineParser.Match(processor, ref slice);
+        processor.LiteralInlineParser.Match(processor, ref slice, searchPossibleMatches: true);
         Assert.That(slice.Start, Is.EqualTo(11));
+    }
+
+    // An extension calling the public Match expects the literal to stop at the next opening character.
+    [Test]
+    public void TestPublicLiteralMatchStopsAtNextOpeningCharacter()
+    {
+        var pipeline = new MarkdownPipelineBuilder().UseAutoLinks().Build();
+        var processor = new InlineProcessor(new MarkdownDocument(), pipeline.InlineParsers, false, null);
+
+        var slice = new StringSlice("a th");
+        processor.LiteralInlineParser.Match(processor, ref slice);
+        Assert.That(slice.Start, Is.EqualTo(2));
+    }
+
+    // The positions found by a search stay valid for the following literals, so that a line of links without any
+    // other opening character is not searched again to its end for each literal.
+    [Test]
+    public void TestSearchIsReusedForFollowingLiterals()
+    {
+        var pipeline = new MarkdownPipelineBuilder().UseAutoLinks().Build();
+        var processor = new InlineProcessor(new MarkdownDocument(), pipeline.InlineParsers, false, null);
+        var text = string.Concat(Enumerable.Repeat("http:// ", 4));
+
+        Assert.That(pipeline.InlineParsers.IndexOfOpeningCharacterThatMayMatch(processor, text, 1, text.Length - 1), Is.EqualTo(8));
+        Assert.That(processor.PossibleMatch.OtherStart, Is.EqualTo(1));
+
+        // There is no other opening character in the text, so the first search still holds
+        Assert.That(pipeline.InlineParsers.IndexOfOpeningCharacterThatMayMatch(processor, text, 9, text.Length - 1), Is.EqualTo(16));
+        Assert.That(processor.PossibleMatch.OtherStart, Is.EqualTo(1));
+        Assert.That(processor.PossibleMatch.Start, Is.EqualTo(9));
     }
 
     private static string Dump(MarkdownDocument document)

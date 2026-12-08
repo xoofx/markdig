@@ -319,7 +319,7 @@ public class InlineProcessor
 
             text = textSaved;
             // Else match using the default literal inline parser
-            LiteralInlineParser.Match(this, ref text);
+            LiteralInlineParser.Match(this, ref text, searchPossibleMatches: true);
 
             done:
             var nextInline = Inline;

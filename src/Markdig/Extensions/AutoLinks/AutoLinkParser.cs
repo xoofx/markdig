@@ -87,7 +87,9 @@ public class AutoLinkParser : InlineParser
                 candidate = -1;
             }
 
-            if (candidate >= 0 && PrecheckMatch(new StringSlice(text, candidate, end)))
+            // The parser is only tried at its opening characters, which may not include every scheme
+            if (candidate >= 0 && Array.IndexOf(OpeningCharacters!, text[candidate]) >= 0 &&
+                PrecheckMatch(new StringSlice(text, candidate, end)))
             {
                 return candidate;
             }

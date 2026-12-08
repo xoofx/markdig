@@ -86,21 +86,32 @@ public class InlineParserList : ParserList<InlineParser, InlineProcessor>
             return IndexOfOpeningCharacter(text, start, end);
         }
 
-        int index = text.AsSpan(start, end - start + 1).IndexOfAny(_otherOpeningCharacters!);
-        if (index >= 0)
+        // Both positions depend on the text alone, so the last ones found stay valid until the scan passes them.
+        // Searching again at each call would scan the rest of the text each time, e.g. on a long line of links
+        // without any other opening character.
+        ref var possibleMatch = ref processor.PossibleMatch;
+        if (!ReferenceEquals(possibleMatch.Text, text) || possibleMatch.End != end)
         {
-            index += start;
+            possibleMatch.Text = text;
+            possibleMatch.End = end;
+            possibleMatch.Start = int.MaxValue;
+            possibleMatch.OtherStart = int.MaxValue;
         }
 
-        // A possible match depends on the text alone, so the last one found stays valid until the scan passes it
-        ref var possibleMatch = ref processor.PossibleMatch;
-        if (!ReferenceEquals(possibleMatch.Text, text) || possibleMatch.End != end ||
-            start < possibleMatch.Start || possibleMatch.Index < start)
+        if (start < possibleMatch.OtherStart || possibleMatch.OtherIndex < start)
+        {
+            int index = text.AsSpan(start, end - start + 1).IndexOfAny(_otherOpeningCharacters!);
+            possibleMatch.OtherStart = start;
+            possibleMatch.OtherIndex = index >= 0 ? index + start : int.MaxValue;
+        }
+
+        if (start < possibleMatch.Start || possibleMatch.Index < start)
         {
             SearchPossibleMatch(ref possibleMatch, text, start, end);
         }
 
-        return possibleMatch.Index <= end && (index < 0 || possibleMatch.Index < index) ? possibleMatch.Index : index;
+        int next = Math.Min(possibleMatch.Index, possibleMatch.OtherIndex);
+        return next <= end ? next : -1;
     }
 
     private void SearchPossibleMatch(ref PossibleMatch possibleMatch, string text, int start, int end)
@@ -116,14 +127,13 @@ public class InlineParserList : ParserList<InlineParser, InlineProcessor>
             }
         }
 
-        possibleMatch.Text = text;
         possibleMatch.Start = start;
-        possibleMatch.End = end;
         possibleMatch.Index = index;
     }
 
     /// <summary>
-    /// The first possible match of the searching parsers from <see cref="Start"/> to <see cref="End"/> of a text.
+    /// The first possible match of the searching parsers and the first opening character of the other parsers,
+    /// searched from <see cref="Start"/> and <see cref="OtherStart"/> to <see cref="End"/> of a text.
     /// </summary>
     internal struct PossibleMatch
     {
@@ -146,5 +156,15 @@ public class InlineParserList : ParserList<InlineParser, InlineProcessor>
         /// The position of the possible match, or <see cref="int.MaxValue"/> if there is none.
         /// </summary>
         public int Index;
+
+        /// <summary>
+        /// The position from which the opening characters of the other parsers were searched.
+        /// </summary>
+        public int OtherStart;
+
+        /// <summary>
+        /// The position of the first opening character of the other parsers, or <see cref="int.MaxValue"/> if there is none.
+        /// </summary>
+        public int OtherIndex;
     }
 }
