@@ -219,6 +219,44 @@ public sealed class TestPipeTable
     }
 
     [Test]
+    public void EmphasisDelimiterAcrossCellsKeepsInlineOrderAndLinks()
+    {
+        // The `|` delimiters sit inside unresolved emphasis containers, followed by several inlines
+        // that are moved out of the container when the cells are split.
+        const string markdown = "| *a `b` c | d **e `f` g | h* i |\n|---|---|---|";
+
+        var pipeline = new MarkdownPipelineBuilder().UsePipeTables().UsePreciseSourceLocation().Build();
+        var document = Markdown.Parse(markdown, pipeline);
+        var table = document.Descendants().OfType<Table>().Single();
+        var cells = table.OfType<TableRow>().Single().OfType<TableCell>().ToArray();
+
+        Assert.That(cells, Has.Length.EqualTo(3));
+        foreach (var cell in cells)
+        {
+            AssertLinks(cell, ((ParagraphBlock)cell[0]).Inline!);
+        }
+
+        static void AssertLinks(TableCell cell, ContainerInline parent)
+        {
+            for (var child = parent.FirstChild; child is not null; child = child.NextSibling)
+            {
+                Assert.That(child.Parent, Is.SameAs(parent));
+                Assert.That(child.PreviousSibling?.NextSibling ?? parent.FirstChild, Is.SameAs(child));
+                Assert.That(child.NextSibling?.PreviousSibling ?? parent.LastChild, Is.SameAs(child));
+                Assert.That(child.Span.Start, Is.GreaterThanOrEqualTo(cell.Span.Start));
+                Assert.That(child.Span.End, Is.LessThanOrEqualTo(cell.Span.End));
+                if (child is ContainerInline container)
+                {
+                    AssertLinks(cell, container);
+                }
+            }
+        }
+
+        Assert.That(Markdown.ToHtml(markdown, pipeline), Is.EqualTo(
+            "<table>\n<thead>\n<tr>\n<th>*a <code>b</code> c</th>\n<th>d **e <code>f</code> g</th>\n<th>h* i</th>\n</tr>\n</thead>\n</table>\n"));
+    }
+
+    [Test]
     public void CodeInlineWithIndentedContentPreservesWhitespace()
     {
         const string markdown = "`\n   foo\n`";

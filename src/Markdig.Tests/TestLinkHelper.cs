@@ -49,6 +49,20 @@ public class TestLinkHelper
     }
 
     [Test]
+    [TestCase(32, true)]
+    [TestCase(33, false)]
+    public void TestUrlNestedParenthesisLimit(int depth, bool isValid)
+    {
+        var url = new string('(', depth) + "a" + new string(')', depth);
+        var text = new StringSlice(url + " nooo");
+        Assert.AreEqual(isValid, LinkHelper.TryParseUrl(ref text, out string link, out _));
+        Assert.AreEqual(isValid ? url : null, link);
+
+        text = new StringSlice(url + " nooo");
+        Assert.AreEqual(isValid, LinkHelper.TryParseUrlTrivia(ref text, out link, out _));
+    }
+
+    [Test]
     public void TestUrlAlternate()
     {
         var text = new StringSlice("<toto_tata_tutu> nooo");
@@ -79,6 +93,42 @@ public class TestLinkHelper
         Assert.True(LinkHelper.TryParseTitle(ref text, out string title, out _));
         Assert.AreEqual(@"tata\tutu""", title);
         Assert.AreEqual(' ', text.CurrentChar);
+    }
+
+    [Test]
+    [TestCase(@"(tata\(tutu\))", true)]
+    [TestCase("(tata(tutu))", false)]
+    [TestCase("'tata(tutu)'", true)]
+    public void TestTitleUnescapedParenthesis(string input, bool isValid)
+    {
+        var text = new StringSlice(input);
+        Assert.AreEqual(isValid, LinkHelper.TryParseTitle(ref text, out _, out _));
+
+        text = new StringSlice(input);
+        Assert.AreEqual(isValid, LinkHelper.TryParseTitleTrivia(ref text, out _, out _));
+    }
+
+    // A failed destination or title must stop where it becomes invalid instead of scanning the rest of the text
+    [Test]
+    public void TestInvalidUrlAndTitleStopEarly()
+    {
+        var tail = new string('a', 1000) + ")";
+
+        var text = new StringSlice(new string('(', 33) + tail);
+        Assert.False(LinkHelper.TryParseUrl(ref text, out _, out _));
+        Assert.AreEqual(32, text.Start);
+
+        text = new StringSlice(new string('(', 33) + tail);
+        Assert.False(LinkHelper.TryParseUrlTrivia(ref text, out _, out _));
+        Assert.AreEqual(32, text.Start);
+
+        text = new StringSlice("(a(" + tail);
+        Assert.False(LinkHelper.TryParseTitle(ref text, out _, out _));
+        Assert.AreEqual(2, text.Start);
+
+        text = new StringSlice("(a(" + tail);
+        Assert.False(LinkHelper.TryParseTitleTrivia(ref text, out _, out _));
+        Assert.AreEqual(2, text.Start);
     }
 
     [Test]
