@@ -2,6 +2,7 @@
 // This file is licensed under the BSD-Clause 2 license. 
 // See the license.txt file in the project root for more information.
 
+using Markdig.Helpers;
 using Markdig.Parsers;
 using Markdig.Syntax;
 
@@ -35,4 +36,16 @@ public class YamlFrontMatterBlock : CodeBlock
     /// Gets the character used to delimit this frontmatter block.
     /// </summary>
     public char FenceChar { get; }
+
+    internal NewLine OpeningNewLine { get; set; }
+
+    /// <summary>
+    /// The whitespace after the opening fence, kept when trivia is tracked.
+    /// </summary>
+    internal StringSlice TriviaAfterOpeningFence { get; set; }
+
+    /// <summary>
+    /// The character of the closing fence (<c>.</c> for a YAML <c>...</c> closer), kept when trivia is tracked.
+    /// </summary>
+    internal char ClosingFenceChar { get; set; }
 }

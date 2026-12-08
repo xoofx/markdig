@@ -28,7 +28,8 @@ public abstract class FrontMatterParser : BlockParser
     }
 
     /// <summary>
-    /// Allows the <see cref="YamlFrontMatterBlock"/> to appear in the middle of the markdown file.
+    /// Allows the <see cref="YamlFrontMatterBlock"/> to appear in the middle of the markdown file,
+    /// at the top level of the document: never inside a container such as a quote or a list item.
     /// </summary>
     public bool AllowInMiddleOfDocument { get; set; }
 
@@ -68,6 +69,13 @@ public abstract class FrontMatterParser : BlockParser
             return BlockState.None;
         }
 
+        // The closing fence is searched at the start of a line of the source, which only the
+        // document itself can continue: inside a container, the block would never be closed.
+        if (processor.CurrentContainer is not MarkdownDocument)
+        {
+            return BlockState.None;
+        }
+
         int count = 0;
         var line = processor.Line;
         char c = line.CurrentChar;
@@ -90,15 +98,14 @@ public abstract class FrontMatterParser : BlockParser
             c = fullLine.CurrentChar;
             while (c != '\0')
             {
-                c = fullLine.NextChar();
                 if (c == '\n' || c == '\r')
                 {
                     var nc = fullLine.PeekChar();
                     if (c == '\r' && nc == '\n')
                     {
                         c = fullLine.NextChar();
+                        nc = fullLine.PeekChar();
                     }
-                    nc = fullLine.PeekChar();
                     if (nc == FenceChar)
                     {
                         if (fullLine.NextChar() == FenceChar && fullLine.NextChar() == FenceChar && fullLine.NextChar() == FenceChar && (fullLine.NextChar() == '\0' || fullLine.SkipSpacesToEndOfLineOrEndOfDocument()))
@@ -106,16 +113,21 @@ public abstract class FrontMatterParser : BlockParser
                             hasFullYamlFrontMatter = true;
                             break;
                         }
+                        c = fullLine.CurrentChar;
+                        continue;
                     }
-                    else if (AllowDotsFence && nc == '.')
+                    if (AllowDotsFence && nc == '.')
                     {
                         if (fullLine.NextChar() == '.' && fullLine.NextChar() == '.' && fullLine.NextChar() == '.' && (fullLine.NextChar() == '\0' || fullLine.SkipSpacesToEndOfLineOrEndOfDocument()))
                         {
                             hasFullYamlFrontMatter = true;
                             break;
                         }
+                        c = fullLine.CurrentChar;
+                        continue;
                     }
                 }
+                c = fullLine.NextChar();
             }
 
             if (hasFullYamlFrontMatter)
@@ -123,8 +135,15 @@ public abstract class FrontMatterParser : BlockParser
                 // Create a front matter block
                 var block = this.CreateFrontMatterBlock(processor);
                 block.Column = processor.Column;
-                block.Span.Start = 0;
+                block.Span.Start = processor.Start;
                 block.Span.End = line.Start;
+                block.OpeningNewLine = line.NewLine;
+                if (processor.TrackTrivia)
+                {
+                    block.LinesBefore = processor.TakeLinesBefore();
+                    block.TriviaBefore = processor.UseTrivia(processor.Start - 1);
+                    block.TriviaAfterOpeningFence = new StringSlice(line.Text, line.Start, processor.Line.End);
+                }
 
                 // Store the number of matched string into the context
                 processor.NewBlocks.Push(block);
@@ -151,6 +170,7 @@ public abstract class FrontMatterParser : BlockParser
         var c = line.CurrentChar;
         if (processor.Column == 0 && (c == FenceChar || (AllowDotsFence && c == '.')))
         {
+            var fenceChar = c;
             int count = line.CountAndSkipChar(c);
             c = line.CurrentChar;
 
@@ -159,6 +179,13 @@ public abstract class FrontMatterParser : BlockParser
             if (count == 3 && !processor.IsCodeIndent && c.IsWhiteSpaceOrZero() && line.TrimEnd())
             {
                 block.UpdateSpanEnd(line.Start - 1);
+                block.NewLine = line.NewLine;
+                if (processor.TrackTrivia)
+                {
+                    var frontMatter = (YamlFrontMatterBlock)block;
+                    frontMatter.ClosingFenceChar = fenceChar;
+                    frontMatter.TriviaAfter = new StringSlice(line.Text, line.Start, processor.Line.End);
+                }
 
                 // Don't keep the last line
                 return BlockState.BreakDiscard;
