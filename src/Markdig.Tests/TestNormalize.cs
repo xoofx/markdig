@@ -97,6 +97,8 @@ public class TestNormalize
     [TestCase("~~~python\nprint(1)\n", "~~~python\nprint(1)\n~~~")]
     [TestCase("> ```csharp\n> var x = 1;\n\nAfter", "> ```csharp\n> var x = 1;\n> ```\n\nAfter")]
     [TestCase("```csharp\nvar x = 1;\n`````", "```csharp\nvar x = 1;\n```")]
+    [TestCase("```", "```\n```")]
+    [TestCase("- ```js\n  var x = 1;", "- ```js\n  var x = 1;\n  ```")]
     public void UnclosedFencedCodeBlockPreservesDelimiters(string input, string expected)
     {
         AssertNormalizeKeepsHtml(input, expected, new MarkdownPipelineBuilder().Build());

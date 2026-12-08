@@ -24,9 +24,9 @@ public class CodeBlockRenderer : NormalizeObjectRenderer<CodeBlock>
     {
         if (obj is FencedCodeBlock fencedCodeBlock)
         {
-            int fencedCharCount = fencedCodeBlock.ClosingFencedCharCount > 0
-                ? Math.Min(fencedCodeBlock.OpeningFencedCharCount, fencedCodeBlock.ClosingFencedCharCount)
-                : fencedCodeBlock.OpeningFencedCharCount;
+            // A closing fence is at least as long as the opening one, and a block ended by the end
+            // of the document or of its container has none: both fences use the opening length.
+            int fencedCharCount = fencedCodeBlock.OpeningFencedCharCount;
 
             renderer.Write(fencedCodeBlock.FencedChar, fencedCharCount);
             if (fencedCodeBlock.Info != null)
