@@ -99,9 +99,32 @@ public class TestNormalize
     [TestCase("```csharp\nvar x = 1;\n`````", "```csharp\nvar x = 1;\n```")]
     [TestCase("```", "```\n```")]
     [TestCase("- ```js\n  var x = 1;", "- ```js\n  var x = 1;\n  ```")]
+    [TestCase("~~~\nx\n\n", "~~~\nx\n\n~~~")]
     public void UnclosedFencedCodeBlockPreservesDelimiters(string input, string expected)
     {
         AssertNormalizeKeepsHtml(input, expected, new MarkdownPipelineBuilder().Build());
+    }
+
+    // Without the indent of the opening fence, these lines of code would close the block
+    [TestCase(" ~~~\n    ~~~\n~~~", "~~~~\n   ~~~\n~~~~")]
+    [TestCase("  ```\n     ````  \nx\n```", "`````\n   ````  \nx\n`````")]
+    [TestCase("  ```\n    ``\n     ~~~\n```", "```\n  ``\n   ~~~\n```")]
+    public void FencesAreLongerThanCodeLinesThatWouldCloseThem(string input, string expected)
+    {
+        AssertNormalizeKeepsHtml(input, expected, new MarkdownPipelineBuilder().Build());
+    }
+
+    [Test]
+    public void FencedCodeBlockWithoutFenceLengthGetsThreeFenceCharacters()
+    {
+        var document = Markdown.Parse("```\nx\n```");
+        document.Descendants<FencedCodeBlock>().Single().OpeningFencedCharCount = 0;
+
+        using var writer = new StringWriter();
+        var renderer = new NormalizeRenderer(writer);
+        renderer.Render(document);
+
+        Assert.AreEqual("```\nx\n```", writer.ToString());
     }
 
     [Test]
