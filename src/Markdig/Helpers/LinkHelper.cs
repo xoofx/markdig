@@ -17,6 +17,9 @@ namespace Markdig.Helpers;
 /// </summary>
 public static class LinkHelper
 {
+    // Same limit as cmark; the spec allows a limit on nesting as long as at least three levels are supported
+    private const int MaxDestinationParenthesesNesting = 32;
+
     /// <summary>
     /// Attempts to parse autolink.
     /// </summary>
@@ -694,6 +697,11 @@ public static class LinkHelper
                     title = buffer.ToString();
                     return true;
                 }
+                else if (c == '(' && enclosingCharacter == '(')
+                {
+                    // An unescaped ( is not allowed in a title enclosed in parentheses
+                    break;
+                }
                 else if (c == '\\')
                 {
                     hasEscape = true;
@@ -775,6 +783,11 @@ public static class LinkHelper
                     text.SkipChar();
                     title = buffer.ToString();
                     return true;
+                }
+                else if (c == '(' && enclosingCharacter == '(')
+                {
+                    // An unescaped ( is not allowed in a title enclosed in parentheses
+                    break;
                 }
                 else if (c == '\\')
                 {
@@ -877,6 +890,11 @@ public static class LinkHelper
                     if (!hasEscape)
                     {
                         openedParent++;
+                        // Like cmark, limit the nesting so an unbalanced destination fails early instead of scanning to the end
+                        if (openedParent > MaxDestinationParenthesesNesting && !isAutoLink)
+                        {
+                            break;
+                        }
                     }
                 }
 
@@ -1029,6 +1047,11 @@ public static class LinkHelper
                     if (!hasEscape)
                     {
                         openedParent++;
+                        // Like cmark, limit the nesting so an unbalanced destination fails early instead of scanning to the end
+                        if (openedParent > MaxDestinationParenthesesNesting && !isAutoLink)
+                        {
+                            break;
+                        }
                     }
                 }
 
@@ -1234,6 +1257,16 @@ public static class LinkHelper
             }
             else
             {
+                // A title that starts on a following line but doesn't close is not part of the definition:
+                // the definition ends after the url
+                if (newLineCount > 0)
+                {
+                    text = saved;
+                    title = null;
+                    titleSpan = SourceSpan.Empty;
+                    return SkipRestOfLine(ref text, out _, out _);
+                }
+
                 return false;
             }
         }
@@ -1241,7 +1274,9 @@ public static class LinkHelper
         {
             if (text.IsEmpty || newLineCount > 0)
             {
-                return true;
+                // Only spaces and tabs may follow the url on its line
+                var restOfLine = saved;
+                return SkipRestOfLine(ref restOfLine, out _, out _);
             }
         }
 
@@ -1260,7 +1295,8 @@ public static class LinkHelper
             {
                 text = saved;
                 title = null;
-                return true;
+                titleSpan = SourceSpan.Empty;
+                return SkipRestOfLine(ref text, out _, out _);
             }
 
             label = null;
@@ -1271,6 +1307,47 @@ public static class LinkHelper
 
         if (c == '\r' && text.PeekChar() == '\n')
         {
+            text.SkipChar();
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Skips the spaces and tabs left on the current line and the line break after them.
+    /// Returns <c>false</c> if the line has other characters, which can't follow a url.
+    /// </summary>
+    /// <param name="text">The text, positioned after the url.</param>
+    /// <param name="lastTrivia">The position of the last skipped space or tab.</param>
+    /// <param name="newLine">The line break after the url.</param>
+    private static bool SkipRestOfLine<T>(ref T text, out int lastTrivia, out NewLine newLine) where T : ICharIterator
+    {
+        newLine = NewLine.None;
+        var c = text.CurrentChar;
+        while (c.IsSpaceOrTab())
+        {
+            c = text.NextChar();
+        }
+        lastTrivia = text.Start - 1;
+
+        if (c != '\0' && c != '\r' && c != '\n')
+        {
+            return false;
+        }
+
+        if (c == '\r')
+        {
+            newLine = NewLine.CarriageReturn;
+            c = text.NextChar();
+            if (c == '\n')
+            {
+                newLine = NewLine.CarriageReturnLineFeed;
+                text.SkipChar();
+            }
+        }
+        else if (c == '\n')
+        {
+            newLine = NewLine.LineFeed;
             text.SkipChar();
         }
 
@@ -1373,6 +1450,24 @@ public static class LinkHelper
             }
             else
             {
+                // A title that starts on a following line but doesn't close is not part of the definition:
+                // the definition ends after the url
+                if (newLineCount > 0)
+                {
+                    text = saved;
+                    if (!SkipRestOfLine(ref text, out int lastTrivia, out newLine))
+                    {
+                        return false;
+                    }
+                    triviaBeforeTitle = new SourceSpan(triviaBeforeTitleStart, lastTrivia);
+                    triviaAfterTitle = new SourceSpan(text.Start, text.Start - 1);
+                    title = null;
+                    titleEnclosingCharacter = '\0';
+                    unescapedTitle = SourceSpan.Empty;
+                    titleSpan = SourceSpan.Empty;
+                    return true;
+                }
+
                 return false;
             }
         }
@@ -1380,6 +1475,13 @@ public static class LinkHelper
         {
             if (text.IsEmpty || newLineCount > 0)
             {
+                // Only spaces and tabs may follow the url on its line
+                var restOfLine = saved;
+                if (!SkipRestOfLine(ref restOfLine, out _, out _))
+                {
+                    return false;
+                }
+
                 // If we have an end of line, we need to remove it from the trivia
                 triviaBeforeTitle.End -= newLine.Length();
                 triviaAfterTitle = new SourceSpan(text.Start, text.Start - 1);
@@ -1402,10 +1504,16 @@ public static class LinkHelper
             if (newLineCount > 0 && title != null)
             {
                 text = saved;
+                if (!SkipRestOfLine(ref text, out int lastTrivia, out newLine))
+                {
+                    return false;
+                }
+                triviaBeforeTitle = new SourceSpan(triviaBeforeTitleStart, lastTrivia);
+                triviaAfterTitle = new SourceSpan(text.Start, text.Start - 1);
                 title = null;
-                newLine = NewLine.None;
+                titleEnclosingCharacter = '\0';
                 unescapedTitle = SourceSpan.Empty;
-                triviaAfterTitle = SourceSpan.Empty;
+                titleSpan = SourceSpan.Empty;
                 return true;
             }
 
