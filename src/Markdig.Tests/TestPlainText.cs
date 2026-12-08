@@ -55,6 +55,31 @@ public class TestPlainText
         TestParser.TestSpec(markdownText, expected, extensions, plainText: true);
     }
 
+    // Blocks of extensions keep their paragraphs on separate lines without HTML
+    [TestCase("^^^\nBody\n^^^ Caption", "Body\nCaption\n", "figures")]
+    [TestCase("- ^^^\n  Body\n  ^^^\n  Tail", "Body\nTail\n", "figures")]
+    [TestCase("^^ Footer text", "Footer text\n", "footers")]
+    [TestCase("^^ One\n^^\n^^ Two", "One\nTwo\n", "footers")]
+    [TestCase("Term\n:   Definition\n\nAfter", "Term\nDefinition\nAfter\n", "definitionlists")]
+    [TestCase("> [!NOTE]\n> Hello world", "Note\nHello world\n", "alerts")]
+    [TestCase("R&D is *R&D*\n\n*[R&D]: Research", "R&D is R&D\n", "abbreviations")]
+    // Characters that HTML would escape are kept as they are
+    [TestCase("`a < b & \"c\"`", "a < b & \"c\"\n", "pipetables")]
+    [TestCase("~~~mermaid\nA[\"x & y\"] --> B\n~~~", "A[\"x & y\"] --> B\n", "diagrams")]
+    public void TestPlainWithExtensionsExactOutput(string markdownText, string expected, string extensions)
+    {
+        var pipeline = new MarkdownPipelineBuilder().Configure(extensions).Build();
+        Assert.That(Markdown.ToPlainText(markdownText, pipeline), Is.EqualTo(expected));
+    }
+
+    // The label of an abbreviation is text of the document, so it is escaped like any literal
+    [Test]
+    public void TestAbbreviationLabelIsEscapedInHtml()
+    {
+        var pipeline = new MarkdownPipelineBuilder().UseAbbreviations().Build();
+        Assert.That(Markdown.ToHtml("R&D\n\n*[R&D]: Research", pipeline), Is.EqualTo("<p><abbr title=\"Research\">R&amp;D</abbr></p>\n"));
+    }
+
     public static void TestSpec(string markdownText, string expected, string extensions, string context = null)
     {
         TestParser.TestSpec(markdownText, expected, extensions, plainText: true, context: context);

@@ -24,7 +24,8 @@ public class HtmlFooterBlockRenderer : HtmlObjectRenderer<FooterBlock>
             renderer.Write("<footer").WriteAttributes(footer).Write(">");
         }
         var implicitParagraph = renderer.ImplicitParagraph;
-        renderer.ImplicitParagraph = true;
+        // Without HTML, the paragraphs of the footer are written on their own lines
+        renderer.ImplicitParagraph = renderer.EnableHtmlForBlock;
         renderer.WriteChildren(footer);
         renderer.ImplicitParagraph = implicitParagraph;
         if (renderer.EnableHtmlForBlock)

@@ -28,5 +28,9 @@ public class HtmlFigureRenderer : HtmlObjectRenderer<Figure>
         {
             renderer.WriteLine("</figure>");
         }
+        else
+        {
+            renderer.EnsureLine();
+        }
     }
 }
