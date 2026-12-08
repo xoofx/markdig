@@ -38,4 +38,14 @@ public class YamlFrontMatterBlock : CodeBlock
     public char FenceChar { get; }
 
     internal NewLine OpeningNewLine { get; set; }
+
+    /// <summary>
+    /// The whitespace after the opening fence, kept when trivia is tracked.
+    /// </summary>
+    internal StringSlice TriviaAfterOpeningFence { get; set; }
+
+    /// <summary>
+    /// The character of the closing fence (<c>.</c> for a YAML <c>...</c> closer), kept when trivia is tracked.
+    /// </summary>
+    internal char ClosingFenceChar { get; set; }
 }

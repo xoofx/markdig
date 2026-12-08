@@ -57,8 +57,10 @@ if (yamlBlock != null)
 ## Rules
 
 - The `---` opener must be the very first line of the document (no leading blank lines).
-- The closing `---` must appear on its own line.
+- The closing `---` or `...` must appear on its own line, optionally followed by spaces or tabs. The block may be empty.
 - Only one YAML front matter block is recognized per document.
+- With `new YamlFrontMatterExtension { AllowInMiddleOfDocument = true }`, the block may also start later in the document, but never inside a quote or a list item.
+- With trivia tracking (`EnableTrackTrivia()`), the roundtrip renderer writes the block back unchanged, with its closer, the whitespace after its fences and its line endings.
 
 ## Processing the YAML content
 

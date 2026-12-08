@@ -141,4 +141,33 @@ public class TestYamlFrontMatterExtension
         Assert.That(document.Descendants<YamlFrontMatterBlock>(), Is.Empty);
     }
 
+    [TestCase("> ---\n> keep me\n--\n---\n", "keep me")]
+    [TestCase("> ---\n> keep me\n\n---\n", "keep me")]
+    [TestCase("- ---\n  keep me\n---\n", "keep me")]
+    public void FrontMatterInMiddleOfDocumentIsNotOpenedInContainer(string markdown, string expectedText)
+    {
+        var pipeline = new MarkdownPipelineBuilder()
+            .Use(new YamlFrontMatterExtension { AllowInMiddleOfDocument = true })
+            .Build();
+
+        var document = Markdown.Parse(markdown, pipeline);
+
+        Assert.That(document.Descendants<YamlFrontMatterBlock>(), Is.Empty);
+        Assert.That(Markdown.ToHtml(markdown, pipeline), Does.Contain(expectedText));
+    }
+
+    [TestCase("---\nkey: 1\n---\nEnd\n", 0, 13)]
+    [TestCase("Text\n\n---\nkey: 1\n---\nEnd\n", 6, 19)]
+    [TestCase("Text\n\n  ---\nkey: 1\n---\nEnd\n", 8, 21)]
+    public void FrontMatterSpanStartsAtOpeningFence(string markdown, int start, int end)
+    {
+        var pipeline = new MarkdownPipelineBuilder()
+            .Use(new YamlFrontMatterExtension { AllowInMiddleOfDocument = true })
+            .Build();
+
+        var block = Markdown.Parse(markdown, pipeline).Descendants<YamlFrontMatterBlock>().Single();
+
+        Assert.That(block.Span.Start, Is.EqualTo(start));
+        Assert.That(block.Span.End, Is.EqualTo(end));
+    }
 }

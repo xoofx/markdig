@@ -28,11 +28,15 @@ public class YamlFrontMatterRoundtripRenderer : MarkdownObjectRenderer<Roundtrip
     /// </summary>
     protected override void Write(RoundtripRenderer renderer, YamlFrontMatterBlock obj)
     {
-        var fence = new string(obj.FenceChar, 3);
-        renderer.Write(fence);
+        renderer.RenderLinesBefore(obj);
+        renderer.Write(obj.TriviaBefore);
+        renderer.Write(obj.FenceChar, 3);
+        renderer.Write(obj.TriviaAfterOpeningFence);
         renderer.WriteLine(obj.OpeningNewLine == NewLine.None ? NewLine.LineFeed : obj.OpeningNewLine);
-        _codeBlockRenderer.Write(renderer, obj);
-        renderer.Write(fence);
+        _codeBlockRenderer.WriteLeafRawLines(renderer, obj);
+        renderer.Write(obj.ClosingFenceChar == '\0' ? obj.FenceChar : obj.ClosingFenceChar, 3);
+        renderer.Write(obj.TriviaAfter);
         renderer.WriteLine(obj.NewLine);
+        renderer.RenderLinesAfter(obj);
     }
 }
