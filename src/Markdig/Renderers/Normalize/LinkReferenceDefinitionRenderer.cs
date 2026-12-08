@@ -21,13 +21,12 @@ public class LinkReferenceDefinitionRenderer : NormalizeObjectRenderer<LinkRefer
         renderer.Write(linkDef.Label);
         renderer.Write("]: ");
 
-        renderer.Write(linkDef.Url);
+        // A definition requires a destination, so an empty one is written as <>
+        renderer.Write(NormalizeLinkFormatter.FormatDestination(linkDef.Url ?? string.Empty, emptyWithAngleBrackets: true, escapeTablePipes: false));
 
         if (linkDef.Title != null)
         {
-            renderer.Write(" \"");
-            renderer.Write(linkDef.Title.Replace("\"", "\\\""));
-            renderer.Write('"');
+            renderer.Write(' ').Write(NormalizeLinkFormatter.FormatTitle(linkDef.Title, escapeTablePipes: false));
         }
         renderer.FinishBlock(false);
     }

@@ -515,6 +515,52 @@ asdf
         AssertNormalizeNoTrim(markdown);
     }
 
+    // Destinations and titles are escaped so that they parse back to the same values
+    [TestCase("[a](<> \"\")", "[a](<> \"\")")]
+    [TestCase("[a](<> \"t\\\\\")", "[a](<> \"t\\\\\")")]
+    [TestCase("[a](/u \"q\\\"&amp;copy; \\\\\")", "[a](/u \"q\\\"&amp;copy; \\\\\")")]
+    [TestCase("[a](/u&amp;copy;)", "[a](/u&amp;copy;)")]
+    [TestCase("[a](<p q>)", "[a](<p q>)")]
+    [TestCase("[a](<\\<p>)", "[a](<\\<p>)")]
+    [TestCase("[a](p\\))", "[a](p\\))")]
+    [TestCase("[a](p\\\\)", "[a](p\\\\)")]
+    [TestCase("[a](p&#10;q)", "[a](<p&#10;q>)")]
+    [TestCase("[a](/u?b=1&c=2)", "[a](/u?b=1&c=2)")]
+    [TestCase("[a](/wiki/Foo_(bar))", "[a](/wiki/Foo_(bar))")]
+    [TestCase("[a*b*][r]\n\n[r]: <>", "[a*b*][r]\n\n[r]: <>")]
+    [TestCase("[r][]\n\n[r]: <p q> \"t\\\\\"", "[r][]\n\n[r]: <p q> \"t\\\\\"")]
+    public void LinkDestinationAndTitleParseBack(string markdown, string expected)
+    {
+        AssertNormalizeNoTrim(markdown, expected);
+        AssertLinksParseBack(markdown);
+    }
+
+    // More than 32 nested parentheses need angle brackets or escaped parentheses
+    [Test]
+    public void DeeplyNestedLinkDestinationParsesBack()
+    {
+        var url = new string('(', 33) + "x" + new string(')', 33);
+        var escaped = url.Replace("(", "\\(").Replace(")", "\\)");
+
+        AssertNormalizeNoTrim($"[a](<{url}>)", $"[a]({escaped})");
+        AssertLinksParseBack($"[a](<{url}>)");
+    }
+
+    private static void AssertLinksParseBack(string markdown)
+    {
+        var pipeline = new MarkdownPipelineBuilder().Build();
+        var document = Markdown.Parse(markdown, pipeline);
+        var normalized = Markdown.Parse(Markdown.Normalize(markdown, pipeline: pipeline), pipeline);
+
+        Assert.That(Links(normalized), Is.EqualTo(Links(document)));
+        Assert.That(Links(document), Is.Not.Empty);
+
+        static string[] Links(MarkdownDocument document) =>
+            document.Descendants<LinkInline>().Select(link => $"link [{link.Url}] [{link.Title}]")
+                .Concat(document.Descendants<LinkReferenceDefinition>().Select(def => $"definition {def.Label} [{def.Url}] [{def.Title}]"))
+                .ToArray();
+    }
+
     [Test]
     public void LinkReferenceDefinition()
     {
