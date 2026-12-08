@@ -28,6 +28,21 @@ public class TestTomlFrontMatterExtension
         Assert.That(block.Lines.ToString(), Is.EqualTo("title = \"Hello\""));
     }
 
+    [TestCase("+++\n+++\n# Content\n", "<h1>Content</h1>\n")]
+    [TestCase("+++\r\n+++\r\n# Content\r\n", "<h1>Content</h1>\n")]
+    [TestCase("+++\n+++", "")]
+    public void ParsesEmptyTomlFrontMatterAcrossLineEndings(string markdown, string expectedHtml)
+    {
+        var pipeline = new MarkdownPipelineBuilder().UseTomlFrontMatter().Build();
+
+        var document = Markdown.Parse(markdown, pipeline);
+        var block = document.Descendants<TomlFrontMatterBlock>().SingleOrDefault();
+
+        Assert.That(block, Is.Not.Null);
+        Assert.That(block!.Lines.Count, Is.EqualTo(0));
+        Assert.That(Markdown.ToHtml(markdown, pipeline), Is.EqualTo(expectedHtml));
+    }
+
     [TestCase("+++\ntitle = \"Hello\"\n\n# Content\n")] // no closing fence
     [TestCase("+++\ntitle = \"Hello\"\n...\n\n# Content\n")] // `...` only closes YAML
     [TestCase("++++\ntitle = \"Hello\"\n+++\n")] // the opening fence must be exactly `+++`
