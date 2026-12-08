@@ -89,7 +89,7 @@ public class ParagraphBlockParser : BlockParser
             }
             else
             {
-                TryMatchLinkReferenceDefinition(ref lines, processor);
+                TryMatchLinkReferenceDefinition(ref lines, processor, paragraph);
             }
 
             int lineCount = lines.Count;
@@ -131,7 +131,7 @@ public class ParagraphBlockParser : BlockParser
             }
             else
             {
-                foundLrd = TryMatchLinkReferenceDefinition(ref paragraph.Lines, state);
+                foundLrd = TryMatchLinkReferenceDefinition(ref paragraph.Lines, state, paragraph);
             }
 
             // If we matched a LinkReferenceDefinition before matching the heading, and the remaining
@@ -216,7 +216,7 @@ public class ParagraphBlockParser : BlockParser
         return (char)0;
     }
 
-    private static bool TryMatchLinkReferenceDefinition(ref StringLineGroup lines, BlockProcessor state)
+    private static bool TryMatchLinkReferenceDefinition(ref StringLineGroup lines, BlockProcessor state, ParagraphBlock paragraph)
     {
         bool atLeastOneFound = false;
 
@@ -244,7 +244,20 @@ public class ParagraphBlockParser : BlockParser
             }
         }
 
+        UpdateStartOfRemainingParagraph(atLeastOneFound, ref lines, paragraph);
         return atLeastOneFound;
+    }
+
+    // The paragraph that remains after its link reference definitions starts at its first remaining line
+    private static void UpdateStartOfRemainingParagraph(bool atLeastOneFound, ref StringLineGroup lines, ParagraphBlock paragraph)
+    {
+        if (atLeastOneFound && lines.Count > 0)
+        {
+            ref var firstLine = ref lines.Lines[0];
+            paragraph.Line = firstLine.Line;
+            paragraph.Column = firstLine.Column;
+            paragraph.Span.Start = firstLine.Slice.Start;
+        }
     }
 
     private static bool TryMatchLinkReferenceDefinitionTrivia(ref StringLineGroup lines, BlockProcessor state, ParagraphBlock paragraph)
@@ -292,11 +305,15 @@ public class ParagraphBlockParser : BlockParser
                 lrd.TitleSpan = lines.ConvertToAbsoluteSpan(lrd.TitleSpan);
                 lrd.UnescapedTitle = new StringSlice(text, unescapedTitle.Start, unescapedTitle.End);
                 lrd.TriviaAfter = new StringSlice(text, triviaAfterTitle.Start, triviaAfterTitle.End);
+                // The blank lines before the paragraph go to its first definition
                 lrd.LinesBefore = paragraph.LinesBefore;
-
-                state.LinesBefore = paragraph.LinesAfter; // ensure closed paragraph with linesafter placed back on stack
+                paragraph.LinesBefore = null;
 
                 lines = iterator.Remaining();
+                if (lines.Count == 0)
+                {
+                    state.LinesBefore = paragraph.LinesAfter; // ensure closed paragraph with linesafter placed back on stack
+                }
                 var index = paragraph.Parent!.IndexOf(paragraph);
                 paragraph.Parent.Insert(index, lrd);
             }
@@ -306,6 +323,7 @@ public class ParagraphBlockParser : BlockParser
             }
         }
 
+        UpdateStartOfRemainingParagraph(atLeastOneFound, ref lines, paragraph);
         return atLeastOneFound;
     }
 
