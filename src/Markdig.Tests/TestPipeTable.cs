@@ -233,14 +233,22 @@ public sealed class TestPipeTable
         Assert.That(cells, Has.Length.EqualTo(3));
         foreach (var cell in cells)
         {
-            var inline = ((ParagraphBlock)cell[0]).Inline!;
-            foreach (var child in inline.Descendants<Inline>())
+            AssertLinks(cell, ((ParagraphBlock)cell[0]).Inline!);
+        }
+
+        static void AssertLinks(TableCell cell, ContainerInline parent)
+        {
+            for (var child = parent.FirstChild; child is not null; child = child.NextSibling)
             {
-                var parent = child.Parent!;
+                Assert.That(child.Parent, Is.SameAs(parent));
                 Assert.That(child.PreviousSibling?.NextSibling ?? parent.FirstChild, Is.SameAs(child));
                 Assert.That(child.NextSibling?.PreviousSibling ?? parent.LastChild, Is.SameAs(child));
                 Assert.That(child.Span.Start, Is.GreaterThanOrEqualTo(cell.Span.Start));
                 Assert.That(child.Span.End, Is.LessThanOrEqualTo(cell.Span.End));
+                if (child is ContainerInline container)
+                {
+                    AssertLinks(cell, container);
+                }
             }
         }
 
