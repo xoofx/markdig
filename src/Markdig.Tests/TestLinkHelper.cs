@@ -49,6 +49,20 @@ public class TestLinkHelper
     }
 
     [Test]
+    [TestCase(32, true)]
+    [TestCase(33, false)]
+    public void TestUrlNestedParenthesisLimit(int depth, bool isValid)
+    {
+        var url = new string('(', depth) + "a" + new string(')', depth);
+        var text = new StringSlice(url + " nooo");
+        Assert.AreEqual(isValid, LinkHelper.TryParseUrl(ref text, out string link, out _));
+        Assert.AreEqual(isValid ? url : null, link);
+
+        text = new StringSlice(url + " nooo");
+        Assert.AreEqual(isValid, LinkHelper.TryParseUrlTrivia(ref text, out link, out _));
+    }
+
+    [Test]
     public void TestUrlAlternate()
     {
         var text = new StringSlice("<toto_tata_tutu> nooo");
@@ -79,6 +93,42 @@ public class TestLinkHelper
         Assert.True(LinkHelper.TryParseTitle(ref text, out string title, out _));
         Assert.AreEqual(@"tata\tutu""", title);
         Assert.AreEqual(' ', text.CurrentChar);
+    }
+
+    [Test]
+    [TestCase(@"(tata\(tutu\))", true)]
+    [TestCase("(tata(tutu))", false)]
+    [TestCase("'tata(tutu)'", true)]
+    public void TestTitleUnescapedParenthesis(string input, bool isValid)
+    {
+        var text = new StringSlice(input);
+        Assert.AreEqual(isValid, LinkHelper.TryParseTitle(ref text, out _, out _));
+
+        text = new StringSlice(input);
+        Assert.AreEqual(isValid, LinkHelper.TryParseTitleTrivia(ref text, out _, out _));
+    }
+
+    // A failed destination or title must stop where it becomes invalid instead of scanning the rest of the text
+    [Test]
+    public void TestInvalidUrlAndTitleStopEarly()
+    {
+        var tail = new string('a', 1000) + ")";
+
+        var text = new StringSlice(new string('(', 33) + tail);
+        Assert.False(LinkHelper.TryParseUrl(ref text, out _, out _));
+        Assert.AreEqual(32, text.Start);
+
+        text = new StringSlice(new string('(', 33) + tail);
+        Assert.False(LinkHelper.TryParseUrlTrivia(ref text, out _, out _));
+        Assert.AreEqual(32, text.Start);
+
+        text = new StringSlice("(a(" + tail);
+        Assert.False(LinkHelper.TryParseTitle(ref text, out _, out _));
+        Assert.AreEqual(2, text.Start);
+
+        text = new StringSlice("(a(" + tail);
+        Assert.False(LinkHelper.TryParseTitleTrivia(ref text, out _, out _));
+        Assert.AreEqual(2, text.Start);
     }
 
     [Test]
@@ -251,6 +301,67 @@ public class TestLinkHelper
     {
         var text = new StringSlice("[foo]: /url (title) x\n");
         Assert.False(LinkHelper.TryParseLinkReferenceDefinition(ref text, out _, out _, out _, out _, out _, out _));
+    }
+
+    [Test]
+    public void TestLinkReferenceDefinitionUnclosedTitleOnNextLine()
+    {
+        var text = new StringSlice("[foo]: /url\n(title\n");
+        Assert.True(LinkHelper.TryParseLinkReferenceDefinition(ref text, out string label, out string url, out string title, out _, out _, out SourceSpan titleSpan));
+        Assert.AreEqual("foo", label);
+        Assert.AreEqual("/url", url);
+        Assert.IsNull(title);
+        Assert.AreEqual(SourceSpan.Empty, titleSpan);
+        // The definition ends after the url line, the unclosed title stays for the paragraph
+        Assert.AreEqual('(', text.CurrentChar);
+    }
+
+    [TestCase("[foo]: /url\n(title\n\n[foo]", "<p>(title</p>\n<p><a href=\"/url\">foo</a></p>")]
+    [TestCase("[foo]: /url\n\"title\n\n[foo]", "<p>&quot;title</p>\n<p><a href=\"/url\">foo</a></p>")]
+    [TestCase("[foo]: /url\n'title\nnext line\n\n[foo]", "<p>'title\nnext line</p>\n<p><a href=\"/url\">foo</a></p>")]
+    [TestCase("[foo]:\n/url\n(title\n\n[foo]", "<p>(title</p>\n<p><a href=\"/url\">foo</a></p>")]
+    [TestCase("[foo]: /url (title\n\n[foo]", "<p>[foo]: /url (title</p>\n<p>[foo]</p>")]
+    [TestCase("[foo]: /url \n(title\n\n[foo]", "<p>(title</p>\n<p><a href=\"/url\">foo</a></p>")]
+    [TestCase("[foo]: /url\t\n(title\n\n[foo]", "<p>(title</p>\n<p><a href=\"/url\">foo</a></p>")]
+    [TestCase("[foo]: /url \n\"title\" ok\n\n[foo]", "<p>&quot;title&quot; ok</p>\n<p><a href=\"/url\">foo</a></p>")]
+    // An unescaped ( is not allowed in a title enclosed in parentheses, so the title fails to parse
+    [TestCase("[foo]: /url\n(a(b))\n\n[foo]", "<p>(a(b))</p>\n<p><a href=\"/url\">foo</a></p>")]
+    [TestCase("[foo]: /url (a(b))\n\n[foo]", "<p>[foo]: /url (a(b))</p>\n<p>[foo]</p>")]
+    // Only spaces and tabs may follow the url on its line
+    [TestCase("[foo]: /url  \n(title\n\n[foo]", "<p>[foo]: /url  \n(title</p>\n<p>[foo]</p>")]
+    [TestCase("[foo]: /url  \n\"title\" ok\n\n[foo]", "<p>[foo]: /url  \n&quot;title&quot; ok</p>\n<p>[foo]</p>")]
+    [TestCase("[foo]: /url  \nnext\n\n[foo]", "<p>[foo]: /url  \nnext</p>\n<p>[foo]</p>")]
+    [TestCase("[foo]: /url  ", "<p>[foo]: /url  </p>")]
+    public void TestLinkReferenceDefinitionUnclosedTitle(string markdown, string expected)
+    {
+        TestParser.TestSpec(markdown, expected);
+        TestParser.TestSpec(markdown, expected, new MarkdownPipelineBuilder().EnableTrackTrivia().Build());
+    }
+
+    // The definition ends after the url and the paragraph starts at the line of the unclosed title
+    [TestCase("[r]: /u\n(t", 1, 8)]
+    [TestCase("[r]:\r\n/u \t\r(t", 2, 11)]
+    [TestCase("[r]: /u\n[s]: /v\nnext", 2, 16)]
+    public void TestParagraphAfterLinkReferenceDefinitionStartsAtItsLine(string markdown, int line, int start)
+    {
+        foreach (var trackTrivia in new[] { false, true })
+        {
+            var pipeline = new MarkdownPipelineBuilder();
+            pipeline.TrackTrivia = trackTrivia;
+            var document = Markdown.Parse(markdown, pipeline.Build());
+
+            var definition = document.Descendants<LinkReferenceDefinition>().First();
+            Assert.AreEqual(0, definition.Span.Start);
+            Assert.AreEqual("/u", definition.Url);
+            Assert.IsNull(definition.Title);
+
+            var paragraph = document.Descendants<ParagraphBlock>().Single();
+            Assert.AreEqual(line, paragraph.Line);
+            Assert.AreEqual(0, paragraph.Column);
+            Assert.AreEqual(start, paragraph.Span.Start);
+            Assert.AreEqual(markdown.Length - 1, paragraph.Span.End);
+            Assert.AreSame(paragraph, document.FindBlockAtPosition(start));
+        }
     }
 
     [Test]

@@ -28,6 +28,9 @@ public class TestFencedCodeBlock
     [TestCase("\t```\t\n\tc\t\n\t```\t")]
     [TestCase("\v```\v\n\vc\v\n\v```\v")]
     [TestCase("\f```\f\n\fc\f\n\f```\f")]
+    [TestCase("~~~\nx\n~~~ \n")]
+    [TestCase("```\nc\n```\t\np")]
+    [TestCase("> ```\n> c\n> ```  \r\n> p\r\n")]
     public void Test(string value)
     {
         RoundTrip(value);

@@ -153,7 +153,7 @@ public class HtmlRenderer : TextRendererBase<HtmlRenderer>
     private static readonly SearchValues<char> s_escapedChars = SearchValues.Create("<>&\"");
 
     /// <summary>
-    /// Writes the content escaped for HTML.
+    /// Writes the content escaped for HTML, or as it is when <see cref="EnableHtmlEscape"/> is <c>false</c>.
     /// </summary>
     /// <param name="content">The content.</param>
     /// <param name="softEscape">Only escape &lt; and &amp;</param>
@@ -186,6 +186,10 @@ public class HtmlRenderer : TextRendererBase<HtmlRenderer>
                         '&' => "&amp;",
                         _ => "&quot;",
                     });
+                }
+                else
+                {
+                    WriteRaw(content[indexOfCharToEscape]);
                 }
 
                 content = content.Slice(indexOfCharToEscape + 1);
