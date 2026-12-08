@@ -219,24 +219,26 @@ public class ParagraphBlockParser : BlockParser
     private static bool TryMatchLinkReferenceDefinition(ref StringLineGroup lines, BlockProcessor state, ParagraphBlock paragraph)
     {
         bool atLeastOneFound = false;
+        int lineIndex = 0;
+        int charCount = lines.GetCharCount(0, lines.Count);
 
-        while (true)
+        while (lineIndex < lines.Count)
         {
             // If we have found a LinkReferenceDefinition, we can discard the previous paragraph
-            var iterator = lines.ToCharIterator();
+            var iterator = lines.ToCharIterator(lineIndex, charCount);
             if (LinkReferenceDefinition.TryParse(ref iterator, out LinkReferenceDefinition? linkReferenceDefinition))
             {
                 state.Document.SetLinkReferenceDefinition(linkReferenceDefinition.Label!, linkReferenceDefinition, true);
                 atLeastOneFound = true;
 
                 // Correct the locations of each field
-                linkReferenceDefinition.Line = lines.Lines[0].Line;
+                linkReferenceDefinition.Line = lines.Lines[lineIndex].Line;
 
-                linkReferenceDefinition.Span = lines.ConvertToAbsoluteSpan(linkReferenceDefinition.Span);
-                linkReferenceDefinition.LabelSpan = lines.ConvertToAbsoluteSpan(linkReferenceDefinition.LabelSpan);
-                linkReferenceDefinition.UrlSpan = lines.ConvertToAbsoluteSpan(linkReferenceDefinition.UrlSpan);
-                linkReferenceDefinition.TitleSpan = lines.ConvertToAbsoluteSpan(linkReferenceDefinition.TitleSpan);
-                lines = iterator.Remaining();
+                linkReferenceDefinition.Span = lines.ConvertToAbsoluteSpan(linkReferenceDefinition.Span, lineIndex);
+                linkReferenceDefinition.LabelSpan = lines.ConvertToAbsoluteSpan(linkReferenceDefinition.LabelSpan, lineIndex);
+                linkReferenceDefinition.UrlSpan = lines.ConvertToAbsoluteSpan(linkReferenceDefinition.UrlSpan, lineIndex);
+                linkReferenceDefinition.TitleSpan = lines.ConvertToAbsoluteSpan(linkReferenceDefinition.TitleSpan, lineIndex);
+                SkipParsedLines(ref lines, in iterator, ref lineIndex, ref charCount);
             }
             else
             {
@@ -244,8 +246,50 @@ public class ParagraphBlockParser : BlockParser
             }
         }
 
+        RemoveParsedLines(ref lines, lineIndex);
         UpdateStartOfRemainingParagraph(atLeastOneFound, ref lines, paragraph);
         return atLeastOneFound;
+    }
+
+    // Moves past the lines that a definition took, as StringLineGroup.Iterator.Remaining does, but without copying the
+    // remaining lines or summing their length again: consecutive definitions in a paragraph are parsed in linear time.
+    private static void SkipParsedLines(ref StringLineGroup lines, in StringLineGroup.Iterator iterator, ref int lineIndex, ref int charCount)
+    {
+        if (iterator.IsEmpty)
+        {
+            lineIndex = lines.Count;
+            charCount = 0;
+            return;
+        }
+
+        int nextLine = Math.Min(iterator.SliceIndex, lines.Count);
+        charCount -= lines.GetCharCount(lineIndex, nextLine);
+        lineIndex = nextLine;
+
+        // The definition ended inside this line: the rest of it starts the remaining lines
+        int offset = iterator.Offset;
+        if (lineIndex < lines.Count && offset > 0)
+        {
+            ref StringLine line = ref lines.Lines[lineIndex];
+            line.Column += offset;
+            line.Slice.Start += offset;
+            charCount -= offset;
+        }
+    }
+
+    private static void RemoveParsedLines(ref StringLineGroup lines, int lineIndex)
+    {
+        if (lineIndex >= lines.Count)
+        {
+            if (lines.Count > 0)
+            {
+                lines.Clear();
+            }
+        }
+        else if (lineIndex > 0)
+        {
+            lines.RemoveStartRange(lineIndex);
+        }
     }
 
     // The paragraph that remains after its link reference definitions starts at its first remaining line
@@ -263,11 +307,14 @@ public class ParagraphBlockParser : BlockParser
     private static bool TryMatchLinkReferenceDefinitionTrivia(ref StringLineGroup lines, BlockProcessor state, ParagraphBlock paragraph)
     {
         bool atLeastOneFound = false;
+        int lineIndex = 0;
+        int charCount = lines.GetCharCount(0, lines.Count);
+        int insertIndex = -1;
 
-        while (true)
+        while (lineIndex < lines.Count)
         {
             // If we have found a LinkReferenceDefinition, we can discard the previous paragraph
-            var iterator = lines.ToCharIterator();
+            var iterator = lines.ToCharIterator(lineIndex, charCount);
             if (LinkReferenceDefinition.TryParseTrivia(
                 ref iterator,
                 out LinkReferenceDefinition? lrd,
@@ -284,38 +331,43 @@ public class ParagraphBlockParser : BlockParser
                 atLeastOneFound = true;
 
                 // Correct the locations of each field
-                lrd.Line = lines.Lines[0].Line;
-                var text = lines.Lines[0].Slice.Text;
+                lrd.Line = lines.Lines[lineIndex].Line;
+                var text = lines.Lines[lineIndex].Slice.Text;
 
-                triviaBeforeLabel = lines.ConvertToAbsoluteSpan(triviaBeforeLabel);
-                labelWithTrivia = lines.ConvertToAbsoluteSpan(labelWithTrivia);
-                triviaBeforeUrl = lines.ConvertToAbsoluteSpan(triviaBeforeUrl);
-                unescapedUrl = lines.ConvertToAbsoluteSpan(unescapedUrl);
-                triviaBeforeTitle = lines.ConvertToAbsoluteSpan(triviaBeforeTitle);
-                unescapedTitle = lines.ConvertToAbsoluteSpan(unescapedTitle);
-                triviaAfterTitle = lines.ConvertToAbsoluteSpan(triviaAfterTitle);
-                lrd.Span = lines.ConvertToAbsoluteSpan(lrd.Span);
+                triviaBeforeLabel = lines.ConvertToAbsoluteSpan(triviaBeforeLabel, lineIndex);
+                labelWithTrivia = lines.ConvertToAbsoluteSpan(labelWithTrivia, lineIndex);
+                triviaBeforeUrl = lines.ConvertToAbsoluteSpan(triviaBeforeUrl, lineIndex);
+                unescapedUrl = lines.ConvertToAbsoluteSpan(unescapedUrl, lineIndex);
+                triviaBeforeTitle = lines.ConvertToAbsoluteSpan(triviaBeforeTitle, lineIndex);
+                unescapedTitle = lines.ConvertToAbsoluteSpan(unescapedTitle, lineIndex);
+                triviaAfterTitle = lines.ConvertToAbsoluteSpan(triviaAfterTitle, lineIndex);
+                lrd.Span = lines.ConvertToAbsoluteSpan(lrd.Span, lineIndex);
                 lrd.TriviaBefore = new StringSlice(text, triviaBeforeLabel.Start, triviaBeforeLabel.End);
-                lrd.LabelSpan = lines.ConvertToAbsoluteSpan(lrd.LabelSpan);
+                lrd.LabelSpan = lines.ConvertToAbsoluteSpan(lrd.LabelSpan, lineIndex);
                 lrd.LabelWithTrivia = new StringSlice(text, labelWithTrivia.Start, labelWithTrivia.End);
                 lrd.TriviaBeforeUrl = new StringSlice(text, triviaBeforeUrl.Start, triviaBeforeUrl.End);
-                lrd.UrlSpan = lines.ConvertToAbsoluteSpan(lrd.UrlSpan);
+                lrd.UrlSpan = lines.ConvertToAbsoluteSpan(lrd.UrlSpan, lineIndex);
                 lrd.UnescapedUrl = new StringSlice(text, unescapedUrl.Start, unescapedUrl.End);
                 lrd.TriviaBeforeTitle = new StringSlice(text, triviaBeforeTitle.Start, triviaBeforeTitle.End);
-                lrd.TitleSpan = lines.ConvertToAbsoluteSpan(lrd.TitleSpan);
+                lrd.TitleSpan = lines.ConvertToAbsoluteSpan(lrd.TitleSpan, lineIndex);
                 lrd.UnescapedTitle = new StringSlice(text, unescapedTitle.Start, unescapedTitle.End);
                 lrd.TriviaAfter = new StringSlice(text, triviaAfterTitle.Start, triviaAfterTitle.End);
                 // The blank lines before the paragraph go to its first definition
                 lrd.LinesBefore = paragraph.LinesBefore;
                 paragraph.LinesBefore = null;
 
-                lines = iterator.Remaining();
-                if (lines.Count == 0)
+                SkipParsedLines(ref lines, in iterator, ref lineIndex, ref charCount);
+                if (lineIndex >= lines.Count)
                 {
                     state.LinesBefore = paragraph.LinesAfter; // ensure closed paragraph with linesafter placed back on stack
                 }
-                var index = paragraph.Parent!.IndexOf(paragraph);
-                paragraph.Parent.Insert(index, lrd);
+
+                // The definitions go before the paragraph, in their order
+                if (insertIndex < 0)
+                {
+                    insertIndex = paragraph.Parent!.IndexOf(paragraph);
+                }
+                paragraph.Parent!.Insert(insertIndex++, lrd);
             }
             else
             {
@@ -323,6 +375,7 @@ public class ParagraphBlockParser : BlockParser
             }
         }
 
+        RemoveParsedLines(ref lines, lineIndex);
         UpdateStartOfRemainingParagraph(atLeastOneFound, ref lines, paragraph);
         return atLeastOneFound;
     }

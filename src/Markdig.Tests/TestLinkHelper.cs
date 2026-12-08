@@ -2,7 +2,10 @@
 // This file is licensed under the BSD-Clause 2 license. 
 // See the license.txt file in the project root for more information.
 
+using System.Text;
+
 using Markdig.Helpers;
+using Markdig.Renderers.Roundtrip;
 using Markdig.Syntax;
 
 namespace Markdig.Tests;
@@ -361,6 +364,63 @@ public class TestLinkHelper
             Assert.AreEqual(start, paragraph.Span.Start);
             Assert.AreEqual(markdown.Length - 1, paragraph.Span.End);
             Assert.AreSame(paragraph, document.FindBlockAtPosition(start));
+        }
+    }
+
+    [Test]
+    public void TestConsecutiveLinkReferenceDefinitionsKeepTheirLocations()
+    {
+        const string markdown = "[a]: /a\n[b]:\n/b\n'title b'\n  [c]: </c> \"t\"\ntext [a] [b] [c]\n";
+        foreach (var trackTrivia in new[] { false, true })
+        {
+            var pipeline = new MarkdownPipelineBuilder();
+            pipeline.TrackTrivia = trackTrivia;
+            var document = Markdown.Parse(markdown, pipeline.Build());
+
+            var definitions = document.Descendants<LinkReferenceDefinition>().Where(d => d.Label is not null).ToList();
+            var locations = definitions.Select(d => $"{d.Label}:{d.Line}:{d.Span}:{d.LabelSpan}:{d.UrlSpan}:{d.TitleSpan}");
+            Assert.That(locations, Is.EqualTo(new[]
+            {
+                "a:0:0-6:1-1:5-6:0--1",
+                "b:1:8-24:9-9:13-14:16-24",
+                // With trivia, the span of a definition starts at its indent
+                trackTrivia ? "c:4:26-40:29-29:33-36:38-40" : "c:4:28-40:29-29:33-36:38-40",
+            }), $"trackTrivia: {trackTrivia}");
+
+            var paragraph = document.Descendants<ParagraphBlock>().Single();
+            Assert.AreEqual(5, paragraph.Line);
+            Assert.AreEqual(42, paragraph.Span.Start);
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void TestManyConsecutiveLinkReferenceDefinitions(bool trackTrivia)
+    {
+        var markdown = new StringBuilder();
+        for (int i = 0; i < 5000; i++)
+        {
+            markdown.Append("[r").Append(i).Append("]: /u").Append(i).Append(i % 2 == 0 ? " 'title'\n" : "\n");
+        }
+        markdown.Append("[r0] [r4999]\n");
+
+        var builder = new MarkdownPipelineBuilder();
+        builder.TrackTrivia = trackTrivia;
+        var pipeline = builder.Build();
+        var document = Markdown.Parse(markdown.ToString(), pipeline);
+
+        Assert.AreEqual(5000, document.Descendants<LinkReferenceDefinition>().Count(d => d.Label is not null));
+        var paragraph = document.Descendants<ParagraphBlock>().Single();
+        Assert.AreEqual(5000, paragraph.Line);
+        if (trackTrivia)
+        {
+            var writer = new StringWriter();
+            new RoundtripRenderer(writer).Write(document);
+            Assert.AreEqual(markdown.ToString(), writer.ToString());
+        }
+        else
+        {
+            Assert.AreEqual("<p><a href=\"/u0\" title=\"title\">r0</a> <a href=\"/u4999\">r4999</a></p>\n", document.ToHtml(pipeline));
         }
     }
 
