@@ -38,9 +38,22 @@ public sealed class LiteralInlineParser : InlineParser
     /// </summary>
     public override bool Match(InlineProcessor processor, ref StringSlice slice)
     {
+        return Match(processor, ref slice, searchPossibleMatches: false);
+    }
+
+    /// <summary>
+    /// Matches a literal from the inline loop of <see cref="InlineProcessor"/>. When <paramref name="searchPossibleMatches"/>
+    /// is <c>true</c>, the literal continues over opening characters at which no parser can match.
+    /// </summary>
+    internal bool Match(InlineProcessor processor, ref StringSlice slice, bool searchPossibleMatches)
+    {
         string text = slice.Text;
 
-        int nextStart = processor.Parsers.IndexOfOpeningCharacter(text, slice.Start + 1, slice.End);
+        // PostMatch expects to be called at every opening character. A caller of the public Match expects the
+        // literal to stop at the next opening character, as the search would make it longer.
+        int nextStart = searchPossibleMatches && PostMatch is null
+            ? processor.Parsers.IndexOfOpeningCharacterThatMayMatch(processor, text, slice.Start + 1, slice.End)
+            : processor.Parsers.IndexOfOpeningCharacter(text, slice.Start + 1, slice.End);
         int length;
 
         if ((uint)nextStart >= (uint)text.Length)
