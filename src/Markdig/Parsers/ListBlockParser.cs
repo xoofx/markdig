@@ -199,8 +199,8 @@ public class ListBlockParser : BlockParser
         var currentListItem = block as ListItemBlock;
         var currentParent = block as ListBlock ?? (ListBlock)currentListItem?.Parent!;
 
-        // We can early exit if we have a code indent and we are either (1) not in a ListItem, (2) preceded by a blank line, (3) in an unordered list
-        if (state.IsCodeIndent && (currentListItem is null || currentListItem.LastChild is BlankLineBlock || !currentParent.IsOrdered))
+        // A list marker indented 4 or more columns cannot start a list item
+        if (state.IsCodeIndent)
         {
             return BlockState.None;
         }
