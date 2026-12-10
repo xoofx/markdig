@@ -109,6 +109,7 @@ public class QuoteBlockParser : BlockParser
             // the other lines without a quote marker below
             if (processor.TrackTrivia && !processor.IsBlankLine)
             {
+                TakeEmptyQuoteLines(processor, quote);
                 quote.QuoteLines.Add(new QuoteBlockLine
                 {
                     QuoteChar = false,
@@ -133,6 +134,7 @@ public class QuoteBlockParser : BlockParser
             {
                 if (processor.TrackTrivia)
                 {
+                    TakeEmptyQuoteLines(processor, quote);
                     quote.QuoteLines.Add(new QuoteBlockLine
                     {
                         QuoteChar = false,
@@ -187,5 +189,16 @@ public class QuoteBlockParser : BlockParser
 
         block.UpdateSpanEnd(processor.Line.End);
         return BlockState.Continue;
+    }
+
+    private static void TakeEmptyQuoteLines(BlockProcessor processor, QuoteBlock quote)
+    {
+        // The lines of a quote without children are all empty quote lines. Keep them with the
+        // quote, as they would otherwise become the lines before the block that follows.
+        if (quote.Count == 0 && processor.LinesBefore is { Count: > 0 })
+        {
+            quote.LinesAfter ??= [];
+            quote.LinesAfter.AddRange(processor.TakeLinesBefore()!);
+        }
     }
 }
