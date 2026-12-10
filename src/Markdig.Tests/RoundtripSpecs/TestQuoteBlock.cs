@@ -203,9 +203,8 @@ public class TestQuoteBlock
     [TestCase("> q\n\np")]
     [TestCase("p\n\n> q\n\n# h")]
 
-    //https://github.com/lunet-io/markdig/issues/480
-    //[TestCase(">\np")]
-    //[TestCase(">**b**\n>\n>p\n>\np\n")]
+    [TestCase(">\np")]
+    [TestCase(">**b**\n>\n>p\n>\np\n")]
     public void TestParagraph(string value)
     {
         RoundTrip(value);
@@ -278,6 +277,18 @@ public class TestQuoteBlock
     [TestCase(">q\n>\v\n>q")]
     [TestCase(">q\n>\f\n>q")]
     public void TestEmptyLines(string value)
+    {
+        RoundTrip(value);
+    }
+
+    [TestCase(">\n\n")]
+    [TestCase(">\r\n\r\n")]
+    [TestCase(">\n>\n\n")]
+    [TestCase(">\n\np")]
+    [TestCase(">\n# h")]
+    [TestCase(">\n    c")]
+    [TestCase("p\n\n>\n\n\np")]
+    public void TestEmptyQuoteBlock(string value)
     {
         RoundTrip(value);
     }
