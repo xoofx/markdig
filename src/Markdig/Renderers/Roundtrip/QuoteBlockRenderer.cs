@@ -30,15 +30,22 @@ public class QuoteBlockRenderer : RoundtripObjectRenderer<QuoteBlock>
             var wsa = quoteLine.TriviaAfter.ToString();
             indents[i] = (wsb + quoteChar + spaceAfterQuoteChar + wsa);
         }
-        bool noChildren = false;
+        int emptyQuoteLines = 0;
         if (quoteBlock.Count == 0)
         {
-            noChildren = true;
             // since this QuoteBlock instance has no children, indents will not be rendered. We
             // work around this by adding empty LineBreakInlines to a ParagraphBlock.
             // Wanted: a more elegant/better solution (although this is not *that* bad).
             foreach (var quoteLine in quoteBlock.QuoteLines)
             {
+                // A quote without children cannot have lazy lines: a line without a quote char
+                // is the line that closed the quote and is rendered by the block that follows
+                if (!quoteLine.QuoteChar)
+                {
+                    continue;
+                }
+
+                emptyQuoteLines++;
                 var emptyLeafBlock = new ParagraphBlock
                 {
                     NewLine = quoteLine.NewLine
@@ -58,9 +65,19 @@ public class QuoteBlockRenderer : RoundtripObjectRenderer<QuoteBlock>
         renderer.WriteChildren(quoteBlock);
         renderer.PopIndent();
 
-        if (!noChildren)
+        if (emptyQuoteLines == 0)
         {
             renderer.RenderLinesAfter(quoteBlock);
+        }
+        else if (quoteBlock.LinesAfter is not null)
+        {
+            // The first lines after are the empty quote lines rendered above
+            for (int i = emptyQuoteLines; i < quoteBlock.LinesAfter.Count; i++)
+            {
+                var line = quoteBlock.LinesAfter[i];
+                renderer.Write(line);
+                renderer.WriteLine(line.NewLine);
+            }
         }
     }
 }
