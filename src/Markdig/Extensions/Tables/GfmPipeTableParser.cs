@@ -153,6 +153,10 @@ internal sealed class GfmPipeTableParser : BlockParser
         {
             var parent = pending.Parent!;
             pending.Table.IsOpen = false;
+            if (pending.LinesAfter is not null)
+            {
+                pending.Table.LinesAfter = pending.LinesAfter;
+            }
             parent.Insert(parent.IndexOf(pending), pending.Table);
             return false;
         }

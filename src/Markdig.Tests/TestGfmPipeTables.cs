@@ -297,4 +297,31 @@ public class TestGfmPipeTables
         var document = Markdown.Parse("a\n|-|\n" + header, pipeline);
         Assert.That(document.Descendants<Table>().Single().Count, Is.EqualTo(1));
     }
+
+    [Test]
+    public void PreservesLinesAfterWithTrackTrivia()
+    {
+        var tracked = CreatePipeline(trackTrivia: true);
+
+        var docAfterHeading = Markdown.Parse("# Heading\n\n| a | b |\n| - | - |\n| x | y |\n\nafter", tracked);
+        var tableAfterHeading = docAfterHeading.Descendants<Table>().Single();
+        Assert.That(tableAfterHeading.LinesBefore, Is.Not.Null.And.Count.EqualTo(1));
+        Assert.That(tableAfterHeading.LinesAfter, Is.Not.Null.And.Count.EqualTo(1));
+
+        var docAfterPara = Markdown.Parse("before\n\n| a | b |\n| - | - |\n| x | y |\n\nafter", tracked);
+        var tableAfterPara = docAfterPara.Descendants<Table>().Single();
+        Assert.That(tableAfterPara.LinesAfter, Is.Not.Null.And.Count.EqualTo(1));
+
+        var docQuote = Markdown.Parse("> | a | b |\n> | - | - |\n> | x | y |\n>\n> after", tracked);
+        var tableQuote = docQuote.Descendants<Table>().Single();
+        Assert.That(tableQuote.LinesAfter, Is.Not.Null.And.Count.EqualTo(1));
+
+        var docEof = Markdown.Parse("| a | b |\n| - | - |\n| x | y |\n\n", tracked);
+        var tableEof = docEof.Descendants<Table>().Single();
+        Assert.That(tableEof.LinesAfter, Is.Not.Null.And.Count.EqualTo(1));
+
+        var untracked = CreatePipeline(trackTrivia: false);
+        var docUntracked = Markdown.Parse("| a | b |\n| - | - |\n| x | y |\n\nafter", untracked);
+        Assert.That(docUntracked.Descendants<Table>().Single().LinesAfter, Is.Null);
+    }
 }
