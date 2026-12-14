@@ -31,7 +31,9 @@ public class CodeInlineParser : InlineParser
     public override bool Match(InlineProcessor processor, ref StringSlice slice)
     {
         char match = slice.CurrentChar;
-        if (slice.PeekCharExtra(-1) == match)
+        // A backtick string must not be preceded by a backtick, but a backslash-escaped backtick
+        // is a literal character and is not part of a backtick string (e.g. "\``code`").
+        if (slice.PeekCharExtra(-1) == match && !IsPrecededByEscapedChar(processor, slice))
         {
             return false;
         }
@@ -168,5 +170,14 @@ public class CodeInlineParser : InlineParser
         }
 
         return builder.ToString();
+    }
+
+    private static bool IsPrecededByEscapedChar(InlineProcessor processor, StringSlice slice)
+    {
+        // The escape parser emits the escaped character as a literal starting at that character, which is still
+        // the current inline here. Later literal text can be appended to it, so only its start is checked.
+        return processor.Inline is LiteralInline { IsFirstCharacterEscaped: true } escaped
+            && ReferenceEquals(escaped.Content.Text, slice.Text)
+            && escaped.Content.Start == slice.Start - 1;
     }
 }
