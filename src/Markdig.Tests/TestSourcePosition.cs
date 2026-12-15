@@ -709,6 +709,7 @@ literal      ( 0, 2)  2-3
     }
 
     [Test]
+    [SetCulture("en-US")]
     public void TestMathematicsInline()
     {
         //     01 23456789ABCDEF
