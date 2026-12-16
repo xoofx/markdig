@@ -37,3 +37,4 @@ and <abbr title="Cascading Style Sheets">CSS</abbr>.</p>
 - Matching is case-sensitive and matches whole words only.
 - Abbreviation definitions can appear anywhere in the document — they apply globally.
 - Multiple abbreviations can be defined in the same document.
+- `Markdown.Normalize` writes an abbreviation as its text. The definitions are not written back.

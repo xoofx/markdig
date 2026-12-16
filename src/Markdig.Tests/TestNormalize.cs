@@ -743,6 +743,14 @@ This is a last line";
     }
 
     [Test]
+    public void Abbreviations()
+    {
+        var pipeline = new MarkdownPipelineBuilder().UseAbbreviations().Build();
+        var markdown = "*[HTML]: Hyper Text Markup Language\n\nThe HTML spec, **HTML** and [HTML](/url).";
+        Assert.AreEqual("The HTML spec, **HTML** and [HTML](/url).", Markdown.Normalize(markdown, pipeline: pipeline));
+    }
+
+    [Test]
     public void AutoLinks()
     {
         AssertNormalizeNoTrim("Hello from http://example.com/foo", "Hello from [http://example.com/foo](http://example.com/foo)", new NormalizeOptions() { ExpandAutoLinks = true, });

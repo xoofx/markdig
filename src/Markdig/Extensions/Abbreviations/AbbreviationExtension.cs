@@ -3,6 +3,7 @@
 // See the license.txt file in the project root for more information.
 
 using Markdig.Renderers;
+using Markdig.Renderers.Normalize;
 
 namespace Markdig.Extensions.Abbreviations;
 
@@ -29,6 +30,11 @@ public class AbbreviationExtension : IMarkdownExtension
         {
             // Must be inserted before CodeBlockRenderer
             htmlRenderer.ObjectRenderers.Insert(0, new HtmlAbbreviationRenderer());
+        }
+
+        if (renderer is NormalizeRenderer normalizeRenderer)
+        {
+            normalizeRenderer.ObjectRenderers.AddIfNotAlready<NormalizeAbbreviationRenderer>();
         }
     }
 }
