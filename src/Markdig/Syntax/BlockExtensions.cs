@@ -192,10 +192,9 @@ public static class BlockExtensions
     /// that is not a <see cref="LinkReferenceDefinitionGroup"/> or a <see cref="FootnoteGroup"/>, or -1 if there are only groups in this range.
     /// </summary>
     /// <remarks>
-    /// These groups are created by the parsers to collect definitions and are only added to the document.
-    /// They are not located in the source (their line is 0 and their span starts at 0) and they can be anywhere
-    /// among the children of the document (e.g. a footnote group is moved to the end of the document),
-    /// so they must not be compared during a binary search. A document has at most one group of each kind.
+    /// Groups collecting definitions need not follow source order (e.g. a footnote group is moved to the end
+    /// of the document). Skip them during the binary search and use the document-wide registries for exact
+    /// definition matches. This also keeps nearest-line selection consistent for source-local reference groups.
     /// </remarks>
     private static int SkipDefinitionGroups(ContainerBlock blocks, int midIndex, int lowerIndex, int upperIndex)
     {
@@ -235,11 +234,15 @@ public static class BlockExtensions
 
     private static Block? FindGroupChildAtLine(MarkdownDocument document, ContainerBlock? group, int line)
     {
-        // The group might not be attached to the document (e.g. link reference definitions when tracking trivia)
-        if (group?.Parent == document)
+        // The document-wide registry can be detached while its definitions belong to source groups.
+        if (group is not null)
         {
             foreach (var child in group)
             {
+                if (!IsAttachedToDocument(child, document))
+                {
+                    continue;
+                }
                 var block = child.FindClosestBlock(line) ?? child;
                 if (block.Line == line)
                 {
@@ -253,11 +256,11 @@ public static class BlockExtensions
 
     private static Block? FindGroupChildAtPosition(MarkdownDocument document, ContainerBlock? group, int position)
     {
-        if (group?.Parent == document)
+        if (group is not null)
         {
             foreach (var child in group)
             {
-                if (child.CompareToPosition(position) == 0)
+                if (IsAttachedToDocument(child, document) && child.CompareToPosition(position) == 0)
                 {
                     return child;
                 }
@@ -265,6 +268,18 @@ public static class BlockExtensions
         }
 
         return null;
+    }
+
+    private static bool IsAttachedToDocument(Block block, MarkdownDocument document)
+    {
+        for (var parent = block.Parent; parent is not null; parent = parent.Parent)
+        {
+            if (ReferenceEquals(parent, document))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     /// <summary>

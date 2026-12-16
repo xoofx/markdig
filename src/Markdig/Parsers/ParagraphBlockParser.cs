@@ -216,9 +216,23 @@ public class ParagraphBlockParser : BlockParser
         return (char)0;
     }
 
+    private static void RegisterSourceDefinition(MarkdownDocument document, LinkReferenceDefinition definition)
+    {
+        var references = document.GetLinkReferenceDefinitions(false);
+        // An extension may have attached the registry before the first parsed definition.
+        // Once definitions have source nodes, the registry must remain a detached lookup.
+        if (ReferenceEquals(references.Parent, document))
+        {
+            document.Remove(references);
+        }
+        references.Set(definition.Label!, definition);
+        definition.Parent = null;
+    }
+
     private static bool TryMatchLinkReferenceDefinition(ref StringLineGroup lines, BlockProcessor state, ParagraphBlock paragraph)
     {
         bool atLeastOneFound = false;
+        LinkReferenceDefinitionGroup? group = null;
         int lineIndex = 0;
         int charCount = lines.GetCharCount(0, lines.Count);
 
@@ -228,7 +242,7 @@ public class ParagraphBlockParser : BlockParser
             var iterator = lines.ToCharIterator(lineIndex, charCount);
             if (LinkReferenceDefinition.TryParse(ref iterator, out LinkReferenceDefinition? linkReferenceDefinition))
             {
-                state.Document.SetLinkReferenceDefinition(linkReferenceDefinition.Label!, linkReferenceDefinition, true);
+                RegisterSourceDefinition(state.Document, linkReferenceDefinition);
                 atLeastOneFound = true;
 
                 // Correct the locations of each field
@@ -238,6 +252,19 @@ public class ParagraphBlockParser : BlockParser
                 linkReferenceDefinition.LabelSpan = lines.ConvertToAbsoluteSpan(linkReferenceDefinition.LabelSpan, lineIndex);
                 linkReferenceDefinition.UrlSpan = lines.ConvertToAbsoluteSpan(linkReferenceDefinition.UrlSpan, lineIndex);
                 linkReferenceDefinition.TitleSpan = lines.ConvertToAbsoluteSpan(linkReferenceDefinition.TitleSpan, lineIndex);
+                // Keep each run of definitions where its paragraph was, while retaining the document-wide lookup.
+                if (group is null)
+                {
+                    group = new LinkReferenceDefinitionGroup
+                    {
+                        Line = linkReferenceDefinition.Line,
+                        Span = linkReferenceDefinition.Span,
+                    };
+                    var parent = paragraph.Parent!;
+                    int index = ReferenceEquals(parent.LastChild, paragraph) ? parent.Count - 1 : parent.IndexOf(paragraph);
+                    parent.Insert(index, group);
+                }
+                group.Set(linkReferenceDefinition.Label!, linkReferenceDefinition);
                 SkipParsedLines(ref lines, in iterator, ref lineIndex, ref charCount);
             }
             else
@@ -326,8 +353,7 @@ public class ParagraphBlockParser : BlockParser
                 out SourceSpan unescapedTitle,
                 out SourceSpan triviaAfterTitle))
             {
-                state.Document.SetLinkReferenceDefinition(lrd.Label!, lrd, false);
-                lrd.Parent = null; // remove LRDG parent from lrd
+                RegisterSourceDefinition(state.Document, lrd);
                 atLeastOneFound = true;
 
                 // Correct the locations of each field

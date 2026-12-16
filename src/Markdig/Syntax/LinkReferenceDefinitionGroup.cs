@@ -10,7 +10,7 @@ using Markdig.Helpers;
 namespace Markdig.Syntax;
 
 /// <summary>
-/// Contains all the <see cref="LinkReferenceDefinition"/> found in a document.
+/// Groups <see cref="LinkReferenceDefinition"/> objects, either in a document-wide registry or at their source location.
 /// </summary>
 /// <seealso cref="ContainerBlock" />
 public class LinkReferenceDefinitionGroup : ContainerBlock
