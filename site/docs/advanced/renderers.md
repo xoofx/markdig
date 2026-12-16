@@ -34,7 +34,10 @@ spaces. The parser moves footnotes to the end of the document in the order of th
 first reference and drops footnotes without references, so normalized footnotes
 follow that order. Link reference definitions that an extension creates, such as
 those of footnotes or of headings with auto-identifiers, are not written as
-`[label]: url` lines.
+`[label]: url` lines. Parsed link reference definitions keep their position and
+container when normalized, rather than being collected at the first definition.
+Without trivia tracking, the AST contains a group for each run of definitions;
+the document-wide lookup still resolves duplicate labels to the first definition.
 
 Link destinations and titles are escaped so that they parse back to the same
 values. Inline links and images keep empty destinations such as `[text]()` and
