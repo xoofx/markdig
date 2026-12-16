@@ -235,6 +235,19 @@ public class ParagraphBlockParser : BlockParser
         return (char)0;
     }
 
+    private static void RegisterSourceDefinition(MarkdownDocument document, LinkReferenceDefinition definition)
+    {
+        var references = document.GetLinkReferenceDefinitions(false);
+        // An extension may have attached the registry before the first parsed definition.
+        // Once definitions have source nodes, the registry must remain a detached lookup.
+        if (ReferenceEquals(references.Parent, document))
+        {
+            document.Remove(references);
+        }
+        references.Set(definition.Label!, definition);
+        definition.Parent = null;
+    }
+
     private static bool TryMatchLinkReferenceDefinition(ref StringLineGroup lines, BlockProcessor state, ParagraphBlock paragraph)
     {
         bool atLeastOneFound = false;
@@ -248,8 +261,7 @@ public class ParagraphBlockParser : BlockParser
             var iterator = lines.ToCharIterator(lineIndex, charCount);
             if (LinkReferenceDefinition.TryParse(ref iterator, out LinkReferenceDefinition? linkReferenceDefinition))
             {
-                state.Document.SetLinkReferenceDefinition(linkReferenceDefinition.Label!, linkReferenceDefinition, false);
-                linkReferenceDefinition.Parent = null;
+                RegisterSourceDefinition(state.Document, linkReferenceDefinition);
                 atLeastOneFound = true;
 
                 // Correct the locations of each field
@@ -360,8 +372,7 @@ public class ParagraphBlockParser : BlockParser
                 out SourceSpan unescapedTitle,
                 out SourceSpan triviaAfterTitle))
             {
-                state.Document.SetLinkReferenceDefinition(lrd.Label!, lrd, false);
-                lrd.Parent = null; // remove LRDG parent from lrd
+                RegisterSourceDefinition(state.Document, lrd);
                 atLeastOneFound = true;
 
                 // Correct the locations of each field
