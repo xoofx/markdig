@@ -2,6 +2,7 @@
 // This file is licensed under the BSD-Clause 2 license.
 // See the license.txt file in the project root for more information.
 
+using System.IO;
 using Markdig.Renderers.Roundtrip;
 using Markdig.Syntax;
 
@@ -46,32 +47,17 @@ public class RoundtripTableRenderer : RoundtripObjectRenderer<Table>
     {
         renderer.Write(row.TriviaBefore);
 
-        bool previousEscapeTablePipes = renderer.EscapeTablePipes;
-        renderer.EscapeTablePipes = table.Parser is GfmPipeTableParser;
-        try
+        bool escapeTablePipes = table.Parser is GfmPipeTableParser;
+        for (int c = 0; c < row.Count; c++)
         {
-            for (int c = 0; c < row.Count; c++)
+            if (row[c] is not TableCell cell || cell.IsAutocompleted)
             {
-                if (row[c] is not TableCell cell || cell.IsAutocompleted)
-                {
-                    continue;
-                }
-
-                renderer.Write(cell.TriviaBefore);
-                if (cell.Count == 1 && cell[0] is ParagraphBlock paragraph)
-                {
-                    renderer.WriteLeafInline(paragraph);
-                }
-                else
-                {
-                    renderer.WriteChildren(cell);
-                }
-                renderer.Write(cell.TriviaAfter);
+                continue;
             }
-        }
-        finally
-        {
-            renderer.EscapeTablePipes = previousEscapeTablePipes;
+
+            renderer.Write(cell.TriviaBefore);
+            WriteCellContent(renderer, cell, escapeTablePipes, renderWholeCell: false);
+            renderer.Write(cell.TriviaAfter);
         }
 
         renderer.Write(row.TriviaAfter);
@@ -90,23 +76,15 @@ public class RoundtripTableRenderer : RoundtripObjectRenderer<Table>
     {
         renderer.Write('|');
 
-        bool previousEscapeTablePipes = renderer.EscapeTablePipes;
-        renderer.EscapeTablePipes = table.Parser is GfmPipeTableParser;
-        try
+        bool escapeTablePipes = table.Parser is GfmPipeTableParser;
+        for (int c = 0; c < row.Count; c++)
         {
-            for (int c = 0; c < row.Count; c++)
+            renderer.Write(' ');
+            if (row[c] is TableCell cell)
             {
-                renderer.Write(' ');
-                if (row[c] is TableCell cell)
-                {
-                    renderer.Render(cell);
-                }
-                renderer.Write(" |");
+                WriteCellContent(renderer, cell, escapeTablePipes, renderWholeCell: true);
             }
-        }
-        finally
-        {
-            renderer.EscapeTablePipes = previousEscapeTablePipes;
+            renderer.Write(" |");
         }
 
         renderer.WriteLine(row.NewLine);
@@ -118,21 +96,62 @@ public class RoundtripTableRenderer : RoundtripObjectRenderer<Table>
             {
                 var column = columnIndex < table.ColumnDefinitions.Count ? table.ColumnDefinitions[columnIndex] : null;
                 var alignment = table.ColumnDefinitions.Count > 0
-                    ? table.ColumnDefinitions[Math.Min(columnIndex, table.ColumnDefinitions.Count - 1)].Alignment
-                    : null;
-                renderer.Write(' ');
-                if (alignment == TableColumnAlign.Left || alignment == TableColumnAlign.Center)
+                    ? column?.Alignment ?? table.ColumnDefinitions[0].Alignment
+                    : TableColumnAlign.Left;
+
+                renderer.Write(alignment switch
                 {
-                    renderer.Write(':');
-                }
-                renderer.Write('-', column?.SeparatorDashCount ?? 3);
-                if (alignment == TableColumnAlign.Right || alignment == TableColumnAlign.Center)
-                {
-                    renderer.Write(':');
-                }
-                renderer.Write(" |");
+                    TableColumnAlign.Center => " :---: |",
+                    TableColumnAlign.Right => " ---: |",
+                    TableColumnAlign.Left => " :--- |",
+                    _ => " --- |",
+                });
             }
             renderer.WriteLine(row.NewLine);
+        }
+    }
+
+    private static void WriteCellContent(RoundtripRenderer renderer, TableCell cell, bool escapeTablePipes, bool renderWholeCell)
+    {
+        if (!escapeTablePipes)
+        {
+            RenderCell(renderer, cell, renderWholeCell);
+            return;
+        }
+
+        var writer = renderer.Writer;
+        using var cellWriter = new StringWriter(writer.FormatProvider);
+        renderer.Writer = cellWriter;
+        try
+        {
+            RenderCell(renderer, cell, renderWholeCell);
+        }
+        finally
+        {
+            renderer.Writer = writer;
+        }
+
+        string rendered = cellWriter.ToString();
+        if (rendered.IndexOf('|') >= 0)
+        {
+            rendered = rendered.Replace("|", "\\|");
+        }
+        writer.Write(rendered);
+    }
+
+    private static void RenderCell(RoundtripRenderer renderer, TableCell cell, bool renderWholeCell)
+    {
+        if (renderWholeCell)
+        {
+            renderer.Render(cell);
+        }
+        else if (cell.Count == 1 && cell[0] is ParagraphBlock paragraph)
+        {
+            renderer.WriteLeafInline(paragraph);
+        }
+        else
+        {
+            renderer.WriteChildren(cell);
         }
     }
 }

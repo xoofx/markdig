@@ -251,6 +251,12 @@ internal sealed class GfmPipeTableParser : BlockParser
                     ? new StringSlice(leadingIndent.Text, leadingIndent.Start, rowTriviaBefore.End)
                     : leadingIndent;
             }
+            if (cells.Count > table.ColumnDefinitions.Count && cellTrivias.Count > table.ColumnDefinitions.Count)
+            {
+                // Cells past the last column are not in the tree, so keep their source here.
+                int start = cellTrivias[table.ColumnDefinitions.Count].Before.Start;
+                rowTriviaAfter = new StringSlice(line.Slice.Text, start, line.Slice.End);
+            }
             row.TriviaBefore = rowTriviaBefore;
             row.TriviaAfter = rowTriviaAfter;
         }

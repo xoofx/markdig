@@ -37,6 +37,11 @@ public class TestGfmPipeTables
     [TestCase("Before\n| a | b |\n| --- | --- |\n| 1 | 2 |\nAfter\n")]
     [TestCase("> | a | b |\n> | --- | --- |\n> | 1 | 2 |\n")]
     [TestCase("- | a | b |\n  | --- | --- |\n  | 1 | 2 |\n")]
+    [TestCase("| a | b |\n| --- | --- |\n| 1 | 2 | 3 |\n")]
+    [TestCase("a | b\n--- | ---\n1 | 2 | 3\n")]
+    [TestCase("| a | b |\n| --- | --- |\n| `x \\| y` | 2 |\n")]
+    [TestCase("| a | b |\n| --- | --- |\n| [t](/a\\|b \"x\\|y\") | 2 |\n")]
+    [TestCase("| a | b |\n| --- | --- |\n| <b title=\"x\\|y\">q</b> | 2 |\n")]
     public void GfmPipeTableRoundTrip(string markdown)
     {
         AssertGfmPipeTableRoundTrip(markdown);
