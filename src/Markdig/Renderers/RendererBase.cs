@@ -92,6 +92,9 @@ public abstract class RendererBase : IMarkdownRenderer
     /// </summary>
     public bool IsFirstInContainer { get; private set; }
 
+    // Let block renderers inspect adjacent siblings without a linear search per block.
+    internal int BlockIndex { get; private set; }
+
     /// <summary>
     /// Gets or sets the is last in container.
     /// </summary>
@@ -139,13 +142,16 @@ public abstract class RendererBase : IMarkdownRenderer
         bool saveIsFirstInContainer = IsFirstInContainer;
         bool saveIsLastInContainer = IsLastInContainer;
 
+        int saveBlockIndex = BlockIndex;
         for (int i = 0; i < containerBlock.Count; i++)
         {
+            BlockIndex = i;
             IsFirstInContainer = i == 0;
             IsLastInContainer = i + 1 == containerBlock.Count;
             Write(containerBlock[i]);
         }
 
+        BlockIndex = saveBlockIndex;
         IsFirstInContainer = saveIsFirstInContainer;
         IsLastInContainer = saveIsLastInContainer;
 
