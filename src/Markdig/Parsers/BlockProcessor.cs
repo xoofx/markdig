@@ -871,9 +871,18 @@ public class BlockProcessor
             {
                 if (TrackTrivia)
                 {
-                    LinesBefore ??= new List<StringSlice>();
                     var line = new StringSlice(Line.Text, TriviaStart, Line.Start - 1, Line.NewLine);
-                    LinesBefore.Add(line);
+                    if (OpenedBlocks[OpenedBlocks.Count - 1].Block is ListItemBlock { Count: 0 } listItem && listItem.Line == LineIndex)
+                    {
+                        // Nothing follows the marker of this list item: the rest of the line belongs to the item.
+                        // As a line before the next block, it would be written outside the containers of the item.
+                        listItem.TriviaAfter = line;
+                    }
+                    else
+                    {
+                        LinesBefore ??= new List<StringSlice>();
+                        LinesBefore.Add(line);
+                    }
                     Line.Start = StartBeforeIndent;
                 }
                 ContinueProcessingLine = false;

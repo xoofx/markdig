@@ -30,15 +30,9 @@ public class ListRenderer : RoundtripObjectRenderer<ListBlock>
                 var bws = listItem.TriviaBefore.ToString();
                 var bullet = listItem.SourceBullet.ToString();
                 var delimiter = listBlock.OrderedDelimiter;
-                renderer.PushIndent(new string[] { $"{bws}{bullet}{delimiter}" });
-                if (listItem.Count == 0)
-                {
-                    renderer.Write(""); // trigger writing of indent
-                }
-                else
-                {
-                    renderer.WriteChildren(listItem);
-                }
+                StringSlice aws = listItem.TriviaAfter;
+                renderer.PushIndent(new string[] { $"{bws}{bullet}{delimiter}{aws}" });
+                WriteItem(renderer, listItem);
                 renderer.PopIndent();
                 renderer.RenderLinesAfter(listItem);
             }
@@ -56,14 +50,7 @@ public class ListRenderer : RoundtripObjectRenderer<ListBlock>
                 StringSlice aws = listItem.TriviaAfter;
 
                 renderer.PushIndent(new string[] { $"{bws}{bullet}{aws}" });
-                if (listItem.Count == 0)
-                {
-                    renderer.Write(""); // trigger writing of indent
-                }
-                else
-                {
-                    renderer.WriteChildren(listItem);
-                }
+                WriteItem(renderer, listItem);
                 renderer.PopIndent();
 
                 renderer.RenderLinesAfter(listItem);
@@ -71,5 +58,21 @@ public class ListRenderer : RoundtripObjectRenderer<ListBlock>
         }
 
         renderer.RenderLinesAfter(listBlock);
+    }
+
+    private static void WriteItem(RoundtripRenderer renderer, ListItemBlock listItem)
+    {
+        // When nothing follows the marker on its line, the parser gives the rest of that line to the item.
+        var newLine = listItem.TriviaAfter.NewLine;
+        if (listItem.Count == 0 || newLine != NewLine.None)
+        {
+            renderer.Write(""); // trigger writing of indent
+            if (newLine != NewLine.None)
+            {
+                renderer.WriteLine(newLine);
+            }
+        }
+
+        renderer.WriteChildren(listItem);
     }
 }

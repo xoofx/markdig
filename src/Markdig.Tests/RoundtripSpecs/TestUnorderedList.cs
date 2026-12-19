@@ -1,3 +1,5 @@
+using Markdig.Helpers;
+using Markdig.Syntax;
 using static Markdig.Tests.TestRoundtrip;
 
 namespace Markdig.Tests.RoundtripSpecs;
@@ -178,5 +180,38 @@ public class TestUnorderedList
     public void TestNewline(string value)
     {
         RoundTrip(value);
+    }
+
+    [TestCase("- \n- a")]
+    [TestCase("-\n  a")]
+    [TestCase("- \n\n- a")]
+    [TestCase("> - \n> - a")]
+    [TestCase("> -\n> - a")]
+    [TestCase("> - \n> ")]
+    [TestCase("> - \n>")]
+    [TestCase("> -\r\n>   a\r\n")]
+    [TestCase("> 1. \n> 1. a")]
+    [TestCase("> 1.\n> 2. a")]
+    [TestCase("> 1. \n> - a")]
+    [TestCase("- > - \n  > - a")]
+    [TestCase("1. - \n\n\n\n")]
+    public void TestEmptyItem(string value)
+    {
+        RoundTrip(value);
+    }
+
+    [Test]
+    public void EmptyItemOwnsTheRestOfItsLine()
+    {
+        var pipeline = new MarkdownPipelineBuilder().EnableTrackTrivia().Build();
+        var document = Markdown.Parse("> -  \n> - a", pipeline);
+
+        var list = (ListBlock)((QuoteBlock)document[0])[0];
+        var emptyItem = (ListItemBlock)list[0];
+        var nextItem = (ListItemBlock)list[1];
+
+        Assert.That(emptyItem.TriviaAfter.ToString(), Is.EqualTo("  "));
+        Assert.That(emptyItem.TriviaAfter.NewLine, Is.EqualTo(NewLine.LineFeed));
+        Assert.That(nextItem.LinesBefore, Is.Null);
     }
 }
