@@ -37,6 +37,7 @@ public class ListExtraItemParser : OrderedListItemParser
     {
         result = new ListInfo();
 
+        int startChar = state.Start;
         var c = state.CurrentChar;
 
         var isRomanLow = CharHelper.IsRomanLetterLowerPartial(c);
@@ -45,7 +46,6 @@ public class ListExtraItemParser : OrderedListItemParser
         // We allow to parse roman only if we start on a new list or the pending list is already a roman list)
         if ((isRomanLow || isRomanUp) && (pendingBulletType == '\0' || pendingBulletType == 'i' || pendingBulletType == 'I'))
         {
-            int startChar = state.Start;
             // With a roman, we can have multiple characters
             // Note that we don't validate roman numbers
             do
@@ -69,10 +69,17 @@ public class ListExtraItemParser : OrderedListItemParser
             state.NextChar();
         }
 
+        int endChar = state.Start - 1;
+
         // Finally we expect to always have a delimiter '.' or ')'
         if (!TryParseDelimiter(state, out char orderedDelimiter))
         {
             return false;
+        }
+
+        if (state.TrackTrivia)
+        {
+            result.SourceBullet = new StringSlice(state.Line.Text, startChar, endChar);
         }
 
         result.OrderedDelimiter = orderedDelimiter;
