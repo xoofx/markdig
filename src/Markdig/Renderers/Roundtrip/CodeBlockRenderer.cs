@@ -57,12 +57,14 @@ public class CodeBlockRenderer : RoundtripObjectRenderer<CodeBlock>
 
             renderer.WriteLeafRawLines(obj);
 
-            renderer.Write(fencedCodeBlock.TriviaBeforeClosingFence);
-            renderer.Write(fencedCodeBlock.FencedChar, fencedCodeBlock.ClosingFencedCharCount);
-            // The trailing whitespace of the closing fence comes before its newline
-            renderer.Write(obj.TriviaAfter);
+            // Without a closing fence, there is no line to write: even an empty write would start one,
+            // with the prefix that the containers of the block have for the next line.
             if (fencedCodeBlock.ClosingFencedCharCount > 0)
             {
+                renderer.Write(fencedCodeBlock.TriviaBeforeClosingFence);
+                renderer.Write(fencedCodeBlock.FencedChar, fencedCodeBlock.ClosingFencedCharCount);
+                // The trailing whitespace of the closing fence comes before its newline
+                renderer.Write(obj.TriviaAfter);
                 // See example 207: "> ```\nfoo\n```"
                 renderer.WriteLine(obj.NewLine);
             }

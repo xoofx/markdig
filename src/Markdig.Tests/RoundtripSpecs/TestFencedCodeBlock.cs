@@ -105,4 +105,14 @@ public class TestFencedCodeBlock
     {
         RoundTrip(value);
     }
+
+    [TestCase("> - ```\n> y\n> z")]
+    [TestCase("> - ```\n>   a\n> y\n> z")]
+    [TestCase("> 1. ```\n> x\n> y")]
+    [TestCase("> -  ~~~\n>   x\n>   ~~~")]
+    [TestCase("> > ```\n> y\n> z")]
+    public void TestWithoutClosingFenceInContainers(string value)
+    {
+        RoundTrip(value);
+    }
 }
