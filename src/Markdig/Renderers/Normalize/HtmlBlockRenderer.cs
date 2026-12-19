@@ -39,7 +39,12 @@ public class HtmlBlockRenderer : NormalizeObjectRenderer<HtmlBlock>
                     column = c == '\t' ? CharHelper.AddTab(column) : column + 1;
                 }
 
-                if (hasTab)
+                if (obj.Parent is ListItemBlock { Count: > 0 } listItem && ReferenceEquals(listItem[0], obj))
+                {
+                    // Written right after the marker of its list item, the indent would move the content of the item.
+                    slice = afterIndent;
+                }
+                else if (hasTab)
                 {
                     renderer.Write(' ', column - line.Column);
                     slice = afterIndent;

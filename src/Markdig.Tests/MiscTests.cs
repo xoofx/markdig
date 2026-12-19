@@ -786,4 +786,15 @@ Continued 3a</p>
         var html = Markdown.ToHtml(markdown, new MarkdownPipelineBuilder().UseGridTables().Build());
         Assert.That(html, Does.Contain("<pre><code>x\n\ty\n  z\n</code></pre>"));
     }
+
+    // A list item takes the columns of its content only: the rest of the indent of a line belongs to the block it continues.
+    [TestCase("- ~~~\n   x\n  ~~~", "<ul>\n<li>\n<pre><code> x\n</code></pre>\n</li>\n</ul>\n")]
+    [TestCase("- ```\n   x\n    y\n  z", "<ul>\n<li>\n<pre><code> x\n  y\nz\n</code></pre>\n</li>\n</ul>\n")]
+    [TestCase("1. ~~~\n    x", "<ol>\n<li>\n<pre><code> x\n</code></pre>\n</li>\n</ol>\n")]
+    [TestCase("> - ~~~\n>    x", "<blockquote>\n<ul>\n<li>\n<pre><code> x\n</code></pre>\n</li>\n</ul>\n</blockquote>\n")]
+    [TestCase("- <div>\n   x", "<ul>\n<li>\n<div>\n x\n</li>\n</ul>\n")]
+    public void TestIndentAfterListItemContentColumn(string markdown, string expected)
+    {
+        TestParser.TestSpec(markdown, expected);
+    }
 }

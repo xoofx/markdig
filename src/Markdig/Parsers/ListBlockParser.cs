@@ -179,7 +179,7 @@ public class ListBlockParser : BlockParser
 
         if (state.Indent >= columnWidth)
         {
-            if (state.Indent > columnWidth && state.IsCodeIndent)
+            if (state.Indent > columnWidth)
             {
                 state.GoToColumn(state.ColumnBeforeIndent + columnWidth);
             }

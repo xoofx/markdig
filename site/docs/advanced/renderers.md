@@ -27,9 +27,10 @@ Headings are written as ATX headings (`# Heading`). A setext heading whose text
 spans several lines stays a setext heading, underlined with `===` or `---`, as an
 ATX heading cannot contain a line break.
 
-An HTML block keeps its lines as they are, except the indent of its first line when it
-contains a tab: it is written with as many spaces, as the same tab could be wider at
-another column and turn the block into code.
+An HTML block keeps its lines as they are, except the indent of its first line. When
+that indent contains a tab, it is written with as many spaces, as the same tab could be
+wider at another column and turn the block into code. An HTML block that starts a list
+item is written right after the marker, without that indent.
 
 A fenced code block is written between fences of its opening length, made longer
 when a line of its code would close them; a block without a closing fence, ended by

@@ -298,9 +298,11 @@ baz"">
     [TestCase("-\t> \t<pre>", "- >   <pre>", "<blockquote>\n  <pre>\n</blockquote>")]
     [TestCase(">  \t<pre>\n> \ta", ">   <pre>\n> \ta", "<blockquote>\n  <pre>\n\ta\n</blockquote>")]
     [TestCase("  <pre>\n\ta", "  <pre>\n\ta", "  <pre>\n\ta")]
-    public void HtmlBlockIndentedWithTabKeepsItsIndent(string input, string expected, string expectedHtml)
+    [TestCase("-\n   <div>\n   a", "- <div>\n   a", "<li><div>\n a\n</li>")]
+    public void HtmlBlockIndentIsWrittenWithSpaces(string input, string expected, string expectedHtml)
     {
         // The tab is two columns wide after `-\t> `, but four columns wide after `- > `, where it would start code.
+        // An HTML block that starts a list item is written right after the marker, without its indent.
         string normalized = Markdown.Normalize(input);
 
         Assert.AreEqual(expected, normalized);
