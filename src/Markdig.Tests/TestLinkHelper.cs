@@ -368,6 +368,7 @@ public class TestLinkHelper
     }
 
     [Test]
+    [SetCulture("en-US")]
     public void TestConsecutiveLinkReferenceDefinitionsKeepTheirLocations()
     {
         const string markdown = "[a]: /a\n[b]:\n/b\n'title b'\n  [c]: </c> \"t\"\ntext [a] [b] [c]\n";
