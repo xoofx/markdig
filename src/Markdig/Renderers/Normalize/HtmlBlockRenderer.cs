@@ -16,6 +16,9 @@ public class HtmlBlockRenderer : NormalizeObjectRenderer<HtmlBlock>
     /// </summary>
     protected override void Write(NormalizeRenderer renderer, HtmlBlock obj)
     {
-        renderer.WriteLeafRawLines(obj, true, false);
+        renderer.WriteLeafRawLines(obj, false, false);
+        // A blank line ends the HTML block: without it, the next block would be read as a part of it.
+        // Directly in a tight list item, the block already ended on its own and a blank line would make the list loose.
+        renderer.FinishBlock(!(renderer.CompactParagraph && obj.Parent is ListItemBlock));
     }
 }

@@ -284,6 +284,17 @@ baz"">
 </ div >");*/ // TODO: Bug: Throws Exception during emit
     }
 
+    [TestCase("<div>\n\ntext")]
+    [TestCase("<div>\ntext\n</div>\n\n# Heading")]
+    [TestCase("<div>\n\n[a]: /a\n\n[a]")]
+    [TestCase("> <div>\n> \n> text")]
+    [TestCase("- <div>\n  \n  text")]
+    [TestCase("<!-- comment -->\n\ntext\n\n<div>")]
+    public void HtmlBlockIsSeparatedFromTheNextBlock(string input)
+    {
+        AssertNormalizeKeepsHtml(input, input, new MarkdownPipelineBuilder().Build());
+    }
+
     [Test]
     public void Paragraph()
     {
