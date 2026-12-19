@@ -70,6 +70,7 @@ public class ParagraphBlockParser : BlockParser
         {
             return TryParseSetextHeading(processor, block);
         }
+        StartAtCurrentLineIfEmpty(processor, (ParagraphBlock)block);
         block.NewLine = processor.Line.NewLine;
         block.UpdateSpanEnd(processor.Line.End);
         return BlockState.Continue;
@@ -84,14 +85,7 @@ public class ParagraphBlockParser : BlockParser
         {
             ref var lines = ref paragraph.Lines;
 
-            if (processor.TrackTrivia)
-            {
-                TryMatchLinkReferenceDefinitionTrivia(ref lines, processor, paragraph);
-            }
-            else
-            {
-                TryMatchLinkReferenceDefinition(ref lines, processor, paragraph);
-            }
+            TakeLinkReferenceDefinitions(processor, paragraph);
 
             int lineCount = lines.Count;
 
@@ -125,15 +119,7 @@ public class ParagraphBlockParser : BlockParser
         {
             var paragraph = (ParagraphBlock)block;
 
-            bool foundLrd;
-            if (state.TrackTrivia)
-            {
-                foundLrd = TryMatchLinkReferenceDefinitionTrivia(ref paragraph.Lines, state, paragraph);
-            }
-            else
-            {
-                foundLrd = TryMatchLinkReferenceDefinition(ref paragraph.Lines, state, paragraph);
-            }
+            bool foundLrd = TakeLinkReferenceDefinitions(state, paragraph);
 
             // If we matched a LinkReferenceDefinition before matching the heading, and the remaining
             // lines are empty, we can early exit and remove the paragraph
@@ -190,9 +176,32 @@ public class ParagraphBlockParser : BlockParser
             }
         }
 
+        StartAtCurrentLineIfEmpty(state, (ParagraphBlock)block);
         block.UpdateSpanEnd(state.Line.End);
 
         return BlockState.Continue;
+    }
+
+    /// <summary>
+    /// Takes the link reference definitions that start an open paragraph out of its lines, as closing it does.
+    /// </summary>
+    /// <returns><c>true</c> if the paragraph started with a definition. It may have no line left.</returns>
+    internal static bool TakeLinkReferenceDefinitions(BlockProcessor processor, ParagraphBlock paragraph)
+    {
+        return processor.TrackTrivia
+            ? TryMatchLinkReferenceDefinitionTrivia(ref paragraph.Lines, processor, paragraph)
+            : TryMatchLinkReferenceDefinition(ref paragraph.Lines, processor, paragraph);
+    }
+
+    // An open paragraph has no line when they were all link reference definitions: it starts at the line that continues it
+    private static void StartAtCurrentLineIfEmpty(BlockProcessor processor, ParagraphBlock paragraph)
+    {
+        if (paragraph.Lines.Count == 0)
+        {
+            paragraph.Line = processor.LineIndex;
+            paragraph.Column = processor.Column;
+            paragraph.Span.Start = processor.Line.Start;
+        }
     }
 
     private static char GetHeadingChar(ref StringSlice line, ref int count)

@@ -437,6 +437,19 @@ public class TestLinkHelper
         Assert.AreNotSame(definition, document.FindClosestBlock(definition.Line));
     }
 
+    [TestCase("[a]: /a\n===\ntext", 1, 8, 15, false)]
+    [TestCase("[a]: /a\n===\ntext", 1, 8, 15, true)]
+    [TestCase("[a]: /a\n[b]: /b\n---\n\nnext", 2, 16, 18, false)]
+    [TestCase("> [a]: /a\n> ===\n> text", 1, 12, 21, false)]
+    public void TestParagraphLeftByItsDefinitionsStartsAtItsFirstLine(string markdown, int line, int start, int end, bool trackTrivia)
+    {
+        var document = Markdown.Parse(markdown, new MarkdownPipelineBuilder { TrackTrivia = trackTrivia }.Build());
+        var paragraph = document.Descendants<ParagraphBlock>().First();
+
+        Assert.AreEqual(line, paragraph.Line);
+        Assert.AreEqual(new SourceSpan(start, end), paragraph.Span);
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void TestNestedDefinitionsPrecedeRemainingParagraph(bool trackTrivia)
