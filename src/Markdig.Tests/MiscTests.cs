@@ -153,6 +153,19 @@ public class MiscTests
     }
 
     [Test]
+    public void OrderedListMarkerIndentedFourColumnsDoesNotStartAnItem()
+    {
+        // Short of the item content, but indented 4 columns: code block or paragraph continuation, not a new item
+        TestParser.TestSpec("   1.\n    2. b", "<ol>\n<li></li>\n</ol>\n<pre><code>2. b\n</code></pre>");
+        TestParser.TestSpec("  10.\n    1) b", "<ol start=\"10\">\n<li></li>\n</ol>\n<pre><code>1) b\n</code></pre>");
+        TestParser.TestSpec("   1. a\n    2. b", "<ol>\n<li>a\n2. b</li>\n</ol>");
+        TestParser.TestSpec("100. a\n    101. b", "<ol start=\"100\">\n<li>a\n101. b</li>\n</ol>");
+        // Indented to the item content it starts a nested list, and up to 3 columns a sibling item
+        TestParser.TestSpec("1.\n    1. x", "<ol>\n<li>\n<ol>\n<li>x</li>\n</ol>\n</li>\n</ol>");
+        TestParser.TestSpec("10. a\n   11. b", "<ol start=\"10\">\n<li>a</li>\n<li>b</li>\n</ol>");
+    }
+
+    [Test]
     public void TestAltTextIsCorrectlyEscaped()
     {
         TestParser.TestSpec(
