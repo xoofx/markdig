@@ -516,10 +516,14 @@ line3");
    bar");
     }
 
-    [Test, Ignore("Not sure this is the correct normalize for this one. Need to check the specs")]
+    [Test]
     public void ListUnorderedLooseTop()
     {
         AssertNormalizeNoTrim(@"* foo
+  * bar
+  
+  baz", @"* foo
+  
   * bar
   
   baz", options: new NormalizeOptions() { ListItemCharacter = '*' });
