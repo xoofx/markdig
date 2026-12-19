@@ -62,6 +62,10 @@ I. First item
 II. Second item
 III. Third item
 
+## Normalization
+
+Pass the same pipeline to `Markdown.Normalize` to keep lettered and Roman list markers. For example, `iv. Fourth` stays `iv. Fourth`. Markdig uses each item’s parsed value, so `iiii. Fourth` becomes `iv. Fourth`.
+
 ## HTML output
 
 The `type` attribute is set on the `<ol>` element:

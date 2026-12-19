@@ -38,7 +38,8 @@ public class ListRenderer : NormalizeObjectRenderer<ListBlock>
                 var item = listBlock[i];
                 var listItem = (ListItemBlock) item;
                 renderer.EnsureLine();
-                renderer.PushHangingIndent($"{index.ToString(CultureInfo.InvariantCulture)}{listBlock.OrderedDelimiter} ");
+                var marker = FormatMarker(listBlock.BulletType, listItem.Order, index);
+                renderer.PushHangingIndent($"{marker}{listBlock.OrderedDelimiter} ");
                 if (listItem.Count == 0)
                 {
                     renderer.Write(""); // trigger writing of indent
@@ -89,4 +90,23 @@ public class ListRenderer : NormalizeObjectRenderer<ListBlock>
 
         renderer.FinishBlock(true);
     }
+
+    private static string FormatMarker(char bulletType, int order, int index)
+    {
+        if (bulletType is 'a' or 'A' && order is >= 1 and <= 26)
+        {
+            return ((char)(bulletType + order - 1)).ToString();
+        }
+
+        if (bulletType is 'i' or 'I' && order > 0)
+        {
+            // ListExtras recognizes only I, V and X, so 40 must be XXXX, not XL.
+            var roman = new string('X', order / 10) + RomanUnits[order % 10];
+            return bulletType == 'i' ? roman.ToLowerInvariant() : roman;
+        }
+
+        return index.ToString(CultureInfo.InvariantCulture);
+    }
+
+    private static readonly string[] RomanUnits = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
 }

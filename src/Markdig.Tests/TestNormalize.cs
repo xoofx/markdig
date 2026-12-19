@@ -387,6 +387,16 @@ line3");
         Assert.AreEqual("first: a\nnext: b\nc", writer.ToString());
     }
 
+    [TestCase("A. First\nB. Second")]
+    [TestCase("z) Last\nz) Again")]
+    [TestCase("iv. Fourth\nix. Ninth")]
+    [TestCase("XXXIX) Before\nXXXX) After")]
+    [TestCase("I) First\nII) Second\n    i. Nested\n    ii. Nested again\nIII) Third")]
+    public void NormalizeListExtrasPreservesMarkers(string input)
+    {
+        AssertNormalizeKeepsHtml(input, input, new MarkdownPipelineBuilder().UseListExtras().Build());
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void OrderedListNormalizationRenumbersWithoutSourceBullets(bool trackTrivia)
