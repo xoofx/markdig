@@ -20,6 +20,11 @@ public class BlockProcessor
     private int currentStackIndex;
     private int originalLineStart;
 
+    // A tab can start at any column. Remember when we consumed only part of it,
+    // including at the saved position that GoToColumn can rewind to.
+    private bool isInsideTab;
+    private bool isInsideTabBeforeIndent;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="BlockProcessor" /> class.
     /// </summary>
@@ -234,6 +239,7 @@ public class BlockProcessor
         var c = Line.CurrentChar;
         if (c == '\t')
         {
+            isInsideTab = false;
             Column = CharHelper.AddTab(Column);
         }
         else
@@ -250,15 +256,12 @@ public class BlockProcessor
     {
         var c = Line.CurrentChar;
         // If the tab still spans columns after this one, we should just add 1 column
-        if (c == '\t' && CharHelper.IsAcrossTab(Column + 1))
-        {
-            Column++;
-        }
-        else
+        isInsideTab = c == '\t' && CharHelper.IsAcrossTab(Column + 1);
+        if (!isInsideTab)
         {
             Line.NextChar();
-            Column++;
         }
+        Column++;
     }
 
     /// <summary>
@@ -278,6 +281,7 @@ public class BlockProcessor
     {
         StartBeforeIndent = Start;
         ColumnBeforeIndent = Column;
+        isInsideTabBeforeIndent = isInsideTab;
     }
 
     /// <summary>
@@ -288,9 +292,7 @@ public class BlockProcessor
     public void ParseIndent()
     {
         var c = CurrentChar;
-        var previousStartBeforeIndent = StartBeforeIndent;
         var startBeforeIndent = Start;
-        var previousColumnBeforeIndent = ColumnBeforeIndent;
         var columnBeforeIndent = Column;
         while (c != '\0')
         {
@@ -308,15 +310,12 @@ public class BlockProcessor
             }
             c = Line.NextChar();
         }
-        if (columnBeforeIndent == Column)
-        {
-            StartBeforeIndent = previousStartBeforeIndent;
-            ColumnBeforeIndent = previousColumnBeforeIndent;
-        }
-        else
+        if (columnBeforeIndent != Column)
         {
             StartBeforeIndent = startBeforeIndent;
             ColumnBeforeIndent = columnBeforeIndent;
+            isInsideTabBeforeIndent = isInsideTab;
+            isInsideTab = false;
         }
     }
 
@@ -331,9 +330,11 @@ public class BlockProcessor
         {
             Line.Start = StartBeforeIndent;
             Column = ColumnBeforeIndent;
+            isInsideTab = isInsideTabBeforeIndent && newColumn == Column;
         }
         else
         {
+            isInsideTab = isInsideTabBeforeIndent = false;
             Line.Start = originalLineStart;
             Column = 0;
             ColumnBeforeIndent = 0;
@@ -352,6 +353,7 @@ public class BlockProcessor
                 {
                     ColumnBeforeIndent = Column + 1;
                     StartBeforeIndent = Line.Start + 1;
+                    isInsideTabBeforeIndent = false;
                 }
 
                 Column++;
@@ -360,6 +362,7 @@ public class BlockProcessor
         if (Column > newColumn)
         {
             Column = newColumn;
+            isInsideTab = true;
             if (Line.Start > 0)
             {
                 Line.Start--;
@@ -427,8 +430,8 @@ public class BlockProcessor
         }
 
         // Reset the indent
-        ColumnBeforeIndent = Column;
-        StartBeforeIndent = Start;
+        isInsideTab = false;
+        RestartIndent();
     }
 
     /// <summary>
@@ -777,7 +780,7 @@ public class BlockProcessor
                         }
                     }
 
-                    Unsafe.As<LeafBlock>(block).AppendLine(ref Line, Column, LineIndex, CurrentLineStartPosition, TrackTrivia);
+                    Unsafe.As<LeafBlock>(block).AppendLine(ref Line, Column, LineIndex, CurrentLineStartPosition, TrackTrivia, isInsideTab);
                 }
             }
 
@@ -933,7 +936,7 @@ public class BlockProcessor
                         UnwindAllIndents();
                     }
 
-                    Unsafe.As<ParagraphBlock>(currentBlock).AppendLine(ref Line, Column, LineIndex, CurrentLineStartPosition, TrackTrivia);
+                    Unsafe.As<ParagraphBlock>(currentBlock).AppendLine(ref Line, Column, LineIndex, CurrentLineStartPosition, TrackTrivia, isInsideTab);
                 }
                 if (TrackTrivia)
                 {
@@ -1004,7 +1007,7 @@ public class BlockProcessor
                         }
                     }
 
-                    Unsafe.As<LeafBlock>(block).AppendLine(ref Line, Column, LineIndex, CurrentLineStartPosition, TrackTrivia);
+                    Unsafe.As<LeafBlock>(block).AppendLine(ref Line, Column, LineIndex, CurrentLineStartPosition, TrackTrivia, isInsideTab);
                 }
 
                 if (newBlocks.Count > 0)
@@ -1046,6 +1049,7 @@ public class BlockProcessor
     private void ResetLine(StringSlice newLine, int column)
     {
         Line = newLine;
+        isInsideTab = isInsideTabBeforeIndent = false;
         Column = column;
         ColumnBeforeIndent = 0;
         StartBeforeIndent = Start;

@@ -738,4 +738,38 @@ Continued 3a</p>
     {
         TestParser.TestSpec(markdown, expected);
     }
+
+    // A tab that starts exactly where the content of an indented code block starts is kept, even when
+    // that column is not a tab stop. Only a tab that the indentation partially consumed becomes spaces.
+    [TestCase(">     \tfoo", "<blockquote>\n<pre><code>\tfoo\n</code></pre>\n</blockquote>\n")]
+    [TestCase(">     \t\tfoo", "<blockquote>\n<pre><code>\t\tfoo\n</code></pre>\n</blockquote>\n")]
+    [TestCase("1. >     \tfoo", "<ol>\n<li>\n<blockquote>\n<pre><code>\tfoo\n</code></pre>\n</blockquote>\n</li>\n</ol>\n")]
+    [TestCase("- a\n\n      \tfoo", "<ul>\n<li>\n<p>a</p>\n<pre><code>\tfoo\n</code></pre>\n</li>\n</ul>\n")]
+    [TestCase("-\t  \t  \tfoo", "<ul>\n<li>\n<pre><code>\t  \tfoo\n</code></pre>\n</li>\n</ul>\n")]
+    [TestCase(">    \tfoo", "<blockquote>\n<pre><code>  foo\n</code></pre>\n</blockquote>\n")]
+    [TestCase(">      \tfoo", "<blockquote>\n<pre><code> \tfoo\n</code></pre>\n</blockquote>\n")]
+    [TestCase("1. >     abc\r\n   >     \tfoo\r\n   >    \tbar", "<ol>\n<li>\n<blockquote>\n<pre><code>abc\n\tfoo\n   bar\n</code></pre>\n</blockquote>\n</li>\n</ol>\n")]
+    public void TestTabAtStartOfIndentedCode(string markdown, string expected)
+    {
+        TestParser.TestSpec(markdown, expected);
+    }
+
+    [TestCase(" ~~~\n \tfoo\n\tbar\n ~~~", "<pre><code>\tfoo\n   bar\n</code></pre>\n")]
+    [TestCase("> ~~~\n> \tfoo\n>\tbar\n> ~~~", "<blockquote>\n<pre><code>\tfoo\n  bar\n</code></pre>\n</blockquote>\n")]
+    [TestCase("> <pre>\n> \tfoo\n>\tbar\n> </pre>", "<blockquote>\n<pre>\n\tfoo\n  bar\n</pre>\n</blockquote>\n")]
+    [TestCase("- > a\n  \tb", "<ul>\n<li>\n<blockquote>\n<p>a\nb</p>\n</blockquote>\n</li>\n</ul>\n")]
+    public void TestTabOnContinuationLine(string markdown, string expected)
+    {
+        TestParser.TestSpec(markdown, expected);
+        TestRoundtrip.RoundTrip(markdown);
+    }
+
+    [Test]
+    public void TestTabInGridTableCodeContinuation()
+    {
+        // A tab in the previous cell must not affect the indentation of the code in this cell.
+        const string markdown = "+----+--------+\n|a   |    x   |\n|a\t  |    \ty  |\n|a\t  |   \tz   |\n+----+--------+";
+        var html = Markdown.ToHtml(markdown, new MarkdownPipelineBuilder().UseGridTables().Build());
+        Assert.That(html, Does.Contain("<pre><code>x\n\ty\n  z\n</code></pre>"));
+    }
 }

@@ -138,7 +138,9 @@ print("Hello, world!")
 
 ### Indented code blocks
 
-Indent every line by 4 spaces or 1 tab:
+Indent each line by four columns. Tabs advance to the next four-column tab
+stop. If indentation consumes only part of a tab, the rest becomes spaces.
+A tab at the start of the code itself stays a literal tab.
 
 ```markdown
     var x = 42;
