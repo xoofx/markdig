@@ -93,6 +93,11 @@ internal sealed class GfmPipeTableParser : BlockParser
             Column = header.Column,
             Span = new SourceSpan(header.Slice.Start, processor.Line.End)
         };
+        if (processor.TrackTrivia)
+        {
+            table.DelimiterRowTriviaBefore = processor.UseTrivia(processor.Start - 1);
+            table.DelimiterRow = processor.Line;
+        }
         foreach (var definition in definitions)
         {
             int dashes = definition.SeparatorDashCount.GetValueOrDefault();
@@ -107,7 +112,10 @@ internal sealed class GfmPipeTableParser : BlockParser
             }
             table.ColumnDefinitions.Add(definition);
         }
-        AddRow(table, header, headerCells, true);
+        var headerIndent = processor.TrackTrivia && paragraph.Lines.Count == 1
+            ? paragraph.TriviaBefore
+            : StringSlice.Empty;
+        AddRow(table, header, headerCells, true, processor.TrackTrivia, headerIndent);
 
         paragraph.Lines.RemoveAt(paragraph.Lines.Count - 1);
         if (paragraph.Lines.Count == 0)
@@ -126,15 +134,20 @@ internal sealed class GfmPipeTableParser : BlockParser
                 Column = paragraph.Column,
                 Span = paragraph.Span,
                 LinesBefore = paragraph.LinesBefore,
+                TriviaBefore = paragraph.TriviaBefore,
+                NewLine = paragraph.Lines.Lines[paragraph.Lines.Count - 1].NewLine,
                 IsOpen = false
             };
-            for (int i = 0; i < preceding.Lines.Count; i++)
+            if (!processor.TrackTrivia)
             {
-                ref var slice = ref preceding.Lines.Lines[i].Slice;
-                while (!slice.IsEmpty && slice.CurrentChar.IsSpaceOrTab()) slice.SkipChar();
+                for (int i = 0; i < preceding.Lines.Count; i++)
+                {
+                    ref var slice = ref preceding.Lines.Lines[i].Slice;
+                    while (!slice.IsEmpty && slice.CurrentChar.IsSpaceOrTab()) slice.SkipChar();
+                }
+                ref var last = ref preceding.Lines.Lines[preceding.Lines.Count - 1].Slice;
+                while (!last.IsEmpty && last.Text[last.End].IsSpaceOrTab()) last.End--;
             }
-            ref var last = ref preceding.Lines.Lines[preceding.Lines.Count - 1].Slice;
-            while (!last.IsEmpty && last.Text[last.End].IsSpaceOrTab()) last.End--;
             paragraph.Parent!.Insert(paragraph.Parent.IndexOf(paragraph), preceding);
             paragraph.Lines = new StringLineGroup(1);
         }
@@ -215,7 +228,7 @@ internal sealed class GfmPipeTableParser : BlockParser
         while (!cell.IsEmpty && cell.Text[cell.End].IsSpaceOrTab()) cell.End--;
     }
 
-    private static void AddRow(Table table, StringLine line, List<StringSlice> cells, bool isHeader)
+    private static void AddRow(Table table, StringLine line, List<StringSlice> cells, bool isHeader, bool trackTrivia, StringSlice leadingIndent)
     {
         var row = new TableRow
         {
@@ -224,9 +237,34 @@ internal sealed class GfmPipeTableParser : BlockParser
             Column = line.Column,
             Span = new SourceSpan(line.Slice.Start, line.Slice.End)
         };
+
+        List<CellTrivia>? cellTrivias = null;
+        if (trackTrivia)
+        {
+            row.NewLine = line.Slice.NewLine;
+            cellTrivias = ExtractRowTrivia(line.Slice, cells.Count, out var rowTriviaBefore, out var rowTriviaAfter);
+            if (leadingIndent.Text is not null && !leadingIndent.IsEmpty)
+            {
+                rowTriviaBefore = rowTriviaBefore.Text is not null && !rowTriviaBefore.IsEmpty
+                    && ReferenceEquals(leadingIndent.Text, rowTriviaBefore.Text)
+                    && leadingIndent.End + 1 == rowTriviaBefore.Start
+                    ? new StringSlice(leadingIndent.Text, leadingIndent.Start, rowTriviaBefore.End)
+                    : leadingIndent;
+            }
+            if (cells.Count > table.ColumnDefinitions.Count && cellTrivias.Count > table.ColumnDefinitions.Count)
+            {
+                // Cells past the last column are not in the tree, so keep their source here.
+                int start = cellTrivias[table.ColumnDefinitions.Count].Before.Start;
+                rowTriviaAfter = new StringSlice(line.Slice.Text, start, line.Slice.End);
+            }
+            row.TriviaBefore = rowTriviaBefore;
+            row.TriviaAfter = rowTriviaAfter;
+        }
+
         for (int i = 0; i < table.ColumnDefinitions.Count; i++)
         {
-            var content = i < cells.Count ? cells[i] : new StringSlice(line.Slice.Text, line.Slice.End + 1, line.Slice.End);
+            bool isAutocompleted = i >= cells.Count;
+            var content = !isAutocompleted ? cells[i] : new StringSlice(line.Slice.Text, line.Slice.End + 1, line.Slice.End);
             int column = line.Column + content.Start - line.Slice.Start;
             var paragraph = new ParagraphBlock(table.Parser)
             {
@@ -235,12 +273,95 @@ internal sealed class GfmPipeTableParser : BlockParser
                 Span = new SourceSpan(content.Start, content.End)
             };
             paragraph.AppendLine(ref content, column, line.Line, content.Start, false);
-            var cell = new TableCell { Line = paragraph.Line, Column = column, ColumnIndex = i, Span = paragraph.Span };
+            var cell = new TableCell
+            {
+                Line = paragraph.Line,
+                Column = column,
+                ColumnIndex = i,
+                Span = paragraph.Span,
+                IsAutocompleted = isAutocompleted
+            };
+            if (trackTrivia && !isAutocompleted && cellTrivias is not null && i < cellTrivias.Count)
+            {
+                cell.TriviaBefore = cellTrivias[i].Before;
+                cell.TriviaAfter = cellTrivias[i].After;
+            }
             cell.Add(paragraph);
             row.Add(cell);
         }
         table.Add(row);
         table.Span.End = Math.Max(table.Span.End, line.Slice.End);
+    }
+
+    private readonly record struct CellTrivia(StringSlice Before, StringSlice After);
+
+    private static List<CellTrivia> ExtractRowTrivia(
+        StringSlice line,
+        int expectedCellCount,
+        out StringSlice rowTriviaBefore,
+        out StringSlice rowTriviaAfter)
+    {
+        var result = new List<CellTrivia>(expectedCellCount);
+        var slice = line;
+        while (!slice.IsEmpty && slice.CurrentChar.IsSpaceOrTab()) slice.SkipChar();
+        if (slice.CurrentChar == '|')
+        {
+            slice.SkipChar();
+            while (!slice.IsEmpty && IsScannerSpace(slice.CurrentChar)) slice.SkipChar();
+        }
+
+        rowTriviaBefore = slice.Start > line.Start
+            ? new StringSlice(line.Text, line.Start, slice.Start - 1)
+            : StringSlice.Empty;
+        rowTriviaAfter = StringSlice.Empty;
+
+        int start = slice.Start;
+        int prevPipePos = -1;
+        for (int i = start; i <= slice.End; i++)
+        {
+            char c = slice.Text[i];
+            if (c == '\\' && i < slice.End && slice.Text[i + 1] == '|')
+            {
+                i++;
+            }
+            else if (c == '|')
+            {
+                var cell = new StringSlice(slice.Text, start, i - 1);
+                TrimCell(ref cell);
+
+                var before = prevPipePos >= 0
+                    ? new StringSlice(line.Text, prevPipePos, (!cell.IsEmpty ? cell.Start : i) - 1)
+                    : StringSlice.Empty;
+                var after = !cell.IsEmpty && cell.End + 1 <= i - 1
+                    ? new StringSlice(line.Text, cell.End + 1, i - 1)
+                    : StringSlice.Empty;
+                result.Add(new CellTrivia(before, after));
+
+                prevPipePos = i;
+                while (i < slice.End && IsScannerSpace(slice.Text[i + 1])) i++;
+                start = i + 1;
+            }
+        }
+
+        if (start <= slice.End)
+        {
+            var cell = new StringSlice(slice.Text, start, slice.End);
+            TrimCell(ref cell);
+
+            var before = prevPipePos >= 0
+                ? new StringSlice(line.Text, prevPipePos, (!cell.IsEmpty ? cell.Start : slice.End + 1) - 1)
+                : StringSlice.Empty;
+            var after = !cell.IsEmpty && cell.End + 1 <= slice.End
+                ? new StringSlice(line.Text, cell.End + 1, slice.End)
+                : (cell.IsEmpty && start <= slice.End ? new StringSlice(line.Text, start, slice.End) : StringSlice.Empty);
+            result.Add(new CellTrivia(before, after));
+        }
+        else if (prevPipePos >= 0)
+        {
+            rowTriviaAfter = new StringSlice(line.Text, prevPipePos, line.End);
+        }
+
+        return result;
     }
 
     // Pipe unescaping precedes *all* inline parsing (including reference lookup
@@ -292,7 +413,8 @@ internal sealed class GfmPipeTableParser : BlockParser
             var cells = SplitRow(line.Slice);
             if (cells.Count == 0) return BlockState.None;
             pending.AutocompletedCells += Math.Max(0, pending.Table.ColumnDefinitions.Count - cells.Count);
-            AddRow(pending.Table, line, cells, false);
+            var leadingIndent = processor.TrackTrivia ? processor.UseTrivia(processor.Start - 1) : StringSlice.Empty;
+            AddRow(pending.Table, line, cells, false, processor.TrackTrivia, leadingIndent);
             pending.IsOpen = true;
             return BlockState.BreakDiscard;
         }

@@ -51,4 +51,9 @@ public class TableCell : ContainerBlock
     /// Gets or sets whether this cell can be closed.
     /// </summary>
     public bool AllowClose { get; set; }
+
+    /// <summary>
+    /// Trivia: true when this cell was synthetically padded to match the header column count.
+    /// </summary>
+    internal bool IsAutocompleted { get; set; }
 }
