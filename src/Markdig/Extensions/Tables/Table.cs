@@ -2,6 +2,7 @@
 // This file is licensed under the BSD-Clause 2 license.
 // See the license.txt file in the project root for more information.
 
+using Markdig.Helpers;
 using Markdig.Parsers;
 using Markdig.Syntax;
 
@@ -32,6 +33,27 @@ public class Table : ContainerBlock
     /// Gets or sets the column alignments. May be null.
     /// </summary>
     public List<TableColumnDefinition> ColumnDefinitions { get; } = new();
+
+    /// <summary>
+    /// Trivia: raw delimiter row slice when <see cref="MarkdownPipeline.TrackTrivia"/> is enabled.
+    /// </summary>
+    internal StringSlice DelimiterRow
+    {
+        get => TryGetDerivedTrivia<TableTriviaProperties>()?.DelimiterRow ?? StringSlice.Empty;
+        set => GetOrSetDerivedTrivia<TableTriviaProperties>().DelimiterRow = value;
+    }
+
+    internal StringSlice DelimiterRowTriviaBefore
+    {
+        get => TryGetDerivedTrivia<TableTriviaProperties>()?.DelimiterRowTriviaBefore ?? StringSlice.Empty;
+        set => GetOrSetDerivedTrivia<TableTriviaProperties>().DelimiterRowTriviaBefore = value;
+    }
+
+    private sealed class TableTriviaProperties
+    {
+        public StringSlice DelimiterRow;
+        public StringSlice DelimiterRowTriviaBefore;
+    }
 
     /// <summary>
     /// Checks if the table structure is valid.

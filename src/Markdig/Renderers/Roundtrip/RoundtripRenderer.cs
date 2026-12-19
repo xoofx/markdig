@@ -16,6 +16,8 @@ namespace Markdig.Renderers.Roundtrip;
 /// parsing markdown to have trivia available for rendering.
 public class RoundtripRenderer : TextRendererBase<RoundtripRenderer>
 {
+    internal bool EscapeTablePipes { get; set; }
+
     /// <summary>
     /// Initializes a new instance of the <see cref="RoundtripRenderer"/> class.
     /// </summary>

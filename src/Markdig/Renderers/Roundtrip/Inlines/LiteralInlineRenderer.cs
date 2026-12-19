@@ -22,6 +22,32 @@ public class LiteralInlineRenderer : RoundtripObjectRenderer<LiteralInline>
         {
             renderer.Write('\\');
         }
+
+        if (renderer.EscapeTablePipes && obj.Content.AsSpan().IndexOf('|') >= 0)
+        {
+            var slice = obj.Content;
+            int start = slice.Start;
+            for (int i = start; i <= slice.End; i++)
+            {
+                if (slice.Text[i] == '|')
+                {
+                    if (i > start)
+                    {
+                        var segment = new StringSlice(slice.Text, start, i - 1);
+                        renderer.Write(ref segment);
+                    }
+                    renderer.Write("\\|");
+                    start = i + 1;
+                }
+            }
+            if (start <= slice.End)
+            {
+                var tail = new StringSlice(slice.Text, start, slice.End);
+                renderer.Write(ref tail);
+            }
+            return;
+        }
+
         renderer.Write(ref obj.Content);
     }
 }
