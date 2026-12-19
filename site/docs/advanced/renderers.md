@@ -38,7 +38,9 @@ spaces. The parser moves footnotes to the end of the document in the order of th
 first reference and drops footnotes without references, so normalized footnotes
 follow that order. Link reference definitions that an extension creates, such as
 those of footnotes or of headings with auto-identifiers, are not written as
-`[label]: url` lines.
+`[label]: url` lines. Parsed link reference definitions are written where they are
+in the [syntax tree](ast.md#link-reference-definitions), in their container:
+consecutive definitions on consecutive lines, and a blank line before the next block.
 
 Link destinations and titles are escaped so that they parse back to the same
 values. Inline links and images keep empty destinations such as `[text]()` and

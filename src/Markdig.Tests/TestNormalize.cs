@@ -700,6 +700,44 @@ asdf
                 .ToArray();
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void LinkReferenceDefinitionsKeepTheirSourcePositions(bool advancedExtensions)
+    {
+        var builder = new MarkdownPipelineBuilder();
+        if (advancedExtensions)
+        {
+            builder.UseAdvancedExtensions();
+        }
+        var pipeline = builder.Build();
+        const string input = "[first]: /one\n\nFirst section.\n\n[second]: /two\n\nSecond section.";
+
+        AssertNormalizeKeepsHtml(input, input, pipeline);
+    }
+
+    [TestCase("[a]: /a\n[b]: /b\n\n[a] [b]")]
+    [TestCase("[a]: /a\n\n# Section\n\n[b]: /b\n\n[a] [b]")]
+    [TestCase("> [a]: /a\n> \n> [a]")]
+    [TestCase("- [a]: /a\n  \n  [a]")]
+    [TestCase("- [a]: /a\n  [a]\n- b")]
+    [TestCase("> - [a]: /a\n>   [b]: /b\n>   [a] [b]")]
+    [TestCase("- > [a]: /a\n  > \n  > (hello)\n\n[a]")]
+    [TestCase("[a]: /a\n\n[a]\n\n[a]: /other")]
+    public void LinkReferenceDefinitionsKeepTheirContainersAndResolution(string input)
+    {
+        AssertNormalizeKeepsHtml(input, input, new MarkdownPipelineBuilder().Build());
+        AssertNormalizeKeepsHtml(input, input, new MarkdownPipelineBuilder().UseAdvancedExtensions().Build());
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void LinkReferenceDefinitionRunsBeforeText(bool trackTrivia)
+    {
+        const string input = "[a]: /a\r\n[b]:\t/b\r\n\r\n[c]: /c\r\n[a] [b] [c]";
+        const string expected = "[a]: /a\n[b]: /b\n[c]: /c\n\n[a] [b] [c]";
+        AssertNormalizeKeepsHtml(input, expected, new MarkdownPipelineBuilder { TrackTrivia = trackTrivia }.Build());
+    }
+
     [Test]
     public void LinkReferenceDefinition()
     {
@@ -707,7 +745,7 @@ asdf
         AssertNormalizeNoTrim("This is a [link][MyLink]\n\n[MyLink]: http://company.com");
 
         AssertNormalizeNoTrim("[MyLink]: http://company.com\nThis is a [link][MyLink]",
-            "This is a [link][MyLink]\n\n[MyLink]: http://company.com");
+            "[MyLink]: http://company.com\n\nThis is a [link][MyLink]");
 
         AssertNormalizeNoTrim("This is a [link][MyLink] a normal link [link](http://google.com) and another def link [link2][MyLink2]\n\n[MyLink]: http://company.com\n[MyLink2]: http://company2.com");
 

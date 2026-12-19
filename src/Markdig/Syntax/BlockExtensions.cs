@@ -13,7 +13,18 @@ namespace Markdig.Syntax;
 /// </summary>
 public static class BlockExtensions
 {
-    // TODO: Add test for this code
+    // Link reference definitions are source blocks but do not produce HTML.
+    internal static Block? NextNonReferenceBlock(this ContainerBlock container, int index)
+    {
+        while (++index < container.Count)
+        {
+            if (container[index] is not LinkReferenceDefinition)
+            {
+                return container[index];
+            }
+        }
+        return null;
+    }
 
     /// <summary>
     /// Performs the find block at position operation.
@@ -235,7 +246,7 @@ public static class BlockExtensions
 
     private static Block? FindGroupChildAtLine(MarkdownDocument document, ContainerBlock? group, int line)
     {
-        // The group might not be attached to the document (e.g. link reference definitions when tracking trivia)
+        // A detached registry's parsed definitions are already searched in their source containers.
         if (group?.Parent == document)
         {
             foreach (var child in group)
@@ -260,6 +271,17 @@ public static class BlockExtensions
                 if (child.CompareToPosition(position) == 0)
                 {
                     return child;
+                }
+
+                // A footnote's span starts after its label. When the registry is detached,
+                // look up the label through the attached footnote, not a scan of all links.
+                if (child is Footnote { Label: not null } footnote &&
+                    position >= footnote.LabelSpan.Start - 1 && position < footnote.Span.Start &&
+                    document.TryGetLinkReferenceDefinition(footnote.Label, out var link) &&
+                    link is FootnoteLinkReferenceDefinition reference && reference.Footnote == footnote &&
+                    reference.ContainsPosition(position))
+                {
+                    return reference;
                 }
             }
         }

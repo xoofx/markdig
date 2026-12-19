@@ -394,6 +394,73 @@ public class TestLinkHelper
         }
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void TestSeparatedLinkReferenceDefinitionsKeepDocumentWideLookup(bool trackTrivia)
+    {
+        const string markdown = "[same]: /first\n\n[same] [later]\n\n[same]: /second\n\n[later]: /later";
+        var builder = new MarkdownPipelineBuilder();
+        builder.TrackTrivia = trackTrivia;
+        var document = Markdown.Parse(markdown, builder.Build());
+        var definitions = document.Descendants<LinkReferenceDefinition>().ToArray();
+
+        Assert.AreEqual(3, definitions.Length);
+        Assert.True(document.ContainsLinkReferenceDefinition("same"));
+        Assert.True(document.TryGetLinkReferenceDefinition("same", out var first));
+        Assert.AreSame(definitions[0], first);
+        Assert.AreEqual("/first", first.Url);
+        Assert.True(document.TryGetLinkReferenceDefinition("later", out var later));
+        Assert.AreSame(definitions[2], later);
+        Assert.AreEqual("/later", later.Url);
+        Assert.AreEqual(3, document.GetLinkReferenceDefinitions(false).Count);
+        Assert.AreEqual(2, document.GetLinkReferenceDefinitions(false).Links.Count);
+        Assert.AreEqual("<p><a href=\"/first\">same</a> <a href=\"/later\">later</a></p>\n", document.ToHtml());
+
+        foreach (var definition in definitions)
+        {
+            Assert.AreSame(definition, document.FindBlockAtPosition(definition.Span.Start));
+            Assert.AreSame(definition, document.FindClosestBlock(definition.Line));
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void TestSourceLookupIgnoresRemovedLinkReferenceDefinitions(bool trackTrivia)
+    {
+        var builder = new MarkdownPipelineBuilder();
+        builder.TrackTrivia = trackTrivia;
+        var document = Markdown.Parse("[a]: /a\n\ntext", builder.Build());
+        var definition = document.Descendants<LinkReferenceDefinition>().Single();
+        document.Remove(definition);
+
+        Assert.AreNotSame(definition, document.FindBlockAtPosition(definition.Span.Start));
+        Assert.AreNotSame(definition, document.FindClosestBlock(definition.Line));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void TestNestedDefinitionsPrecedeRemainingParagraph(bool trackTrivia)
+    {
+        const string markdown = "> - [a]: /a\r\n>   [b]: /b\r\n>   [a] [b]";
+        var document = Markdown.Parse(markdown, new MarkdownPipelineBuilder { TrackTrivia = trackTrivia }.Build());
+        var item = document.Descendants<ListItemBlock>().Single();
+        Assert.AreEqual(3, item.Count);
+        Assert.IsInstanceOf<ParagraphBlock>(item[2]);
+        Assert.AreEqual(2, item[2].Line);
+        for (int i = 0; i < 2; i++)
+        {
+            var definition = (LinkReferenceDefinition)item[i];
+            Assert.AreSame(item, definition.Parent);
+            Assert.AreEqual(i, definition.Line);
+            // With trivia the first definition includes the space after the list marker.
+            int column = trackTrivia && i == 0 ? 3 : 4;
+            Assert.AreEqual(column, definition.Column);
+            Assert.AreEqual(i == 0 ? column : 17, definition.Span.Start);
+            Assert.AreSame(definition, item.FindClosestBlock(i));
+            Assert.AreSame(definition, document.FindBlockAtPosition(definition.UrlSpan.Start));
+        }
+    }
+
     [Test]
     public void TestLinkReferenceDefinitionGroupAddsADefinitionOnce()
     {

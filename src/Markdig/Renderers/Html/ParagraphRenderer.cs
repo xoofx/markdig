@@ -19,7 +19,7 @@ public class ParagraphRenderer : HtmlObjectRenderer<ParagraphBlock>
     {
         if (!renderer.ImplicitParagraph && renderer.EnableHtmlForBlock)
         {
-            if (!renderer.IsFirstInContainer)
+            if (!renderer.IsFirstInContainer && !FollowsOnlyDefinitions(renderer, obj))
             {
                 renderer.EnsureLine();
             }
@@ -38,5 +38,22 @@ public class ParagraphRenderer : HtmlObjectRenderer<ParagraphBlock>
 
             renderer.EnsureLine();
         }
+    }
+
+    // Link reference definitions write nothing: a paragraph that only follows definitions is the first block written.
+    private static bool FollowsOnlyDefinitions(HtmlRenderer renderer, ParagraphBlock paragraph)
+    {
+        int index = renderer.GetSiblingIndex(paragraph);
+        if (index <= 0)
+        {
+            return false;
+        }
+
+        var parent = paragraph.Parent!;
+        while (index > 0 && parent[index - 1] is LinkReferenceDefinition)
+        {
+            index--;
+        }
+        return index == 0;
     }
 }

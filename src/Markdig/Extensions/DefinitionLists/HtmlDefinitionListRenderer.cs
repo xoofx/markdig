@@ -33,6 +33,10 @@ public class HtmlDefinitionListRenderer : HtmlObjectRenderer<DefinitionList>
             for (int i = 0; i < definitionItem.Count; i++)
             {
                 var definitionTermOrContent = definitionItem[i];
+                if (definitionTermOrContent is LinkReferenceDefinition)
+                {
+                    continue;
+                }
                 var definitionTerm = definitionTermOrContent as DefinitionTerm;
                 if (definitionTerm != null)
                 {
@@ -80,7 +84,7 @@ public class HtmlDefinitionListRenderer : HtmlObjectRenderer<DefinitionList>
                         hasOpendd = true;
                     }
 
-                    var nextTerm = i + 1 < definitionItem.Count ? definitionItem[i + 1] : null;
+                    var nextTerm = definitionItem.NextNonReferenceBlock(i);
                     bool isSimpleParagraph = (nextTerm is null || nextTerm is DefinitionItem) && countdd == 0 &&
                                              definitionTermOrContent is ParagraphBlock;
 

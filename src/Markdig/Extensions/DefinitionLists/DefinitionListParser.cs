@@ -27,7 +27,10 @@ public class DefinitionListParser : BlockParser
     /// </summary>
     public override BlockState TryOpen(BlockProcessor processor)
     {
-        var paragraphBlock = processor.LastBlock as ParagraphBlock;
+        // Link reference definitions take no place in the output: the terms are in the last block before them
+        var lastParent = processor.LastBlock?.Parent;
+        int paragraphIndex = lastParent is null ? -1 : SkipDefinitionsBackward(lastParent, lastParent.Count - 1);
+        var paragraphBlock = paragraphIndex >= 0 ? lastParent![paragraphIndex] as ParagraphBlock : null;
         if (processor.IsCodeIndent || paragraphBlock is null || paragraphBlock.LastLine - processor.LineIndex > 1)
         {
             return BlockState.None;
@@ -55,7 +58,7 @@ public class DefinitionListParser : BlockParser
         }
 
         var previousParent = paragraphBlock.Parent!;
-        var currentDefinitionList = GetCurrentDefinitionList(paragraphBlock, previousParent);
+        var currentDefinitionList = GetCurrentDefinitionList(previousParent, paragraphIndex);
 
         processor.Discard(paragraphBlock);
 
@@ -106,24 +109,39 @@ public class DefinitionListParser : BlockParser
         return BlockState.Continue;
     }
 
-    private static DefinitionList? GetCurrentDefinitionList(ParagraphBlock paragraphBlock, ContainerBlock previousParent)
+    private static int SkipDefinitionsBackward(ContainerBlock container, int index)
     {
-        var index = previousParent.IndexOf(paragraphBlock) - 1;
-        if (index < 0) return null;
-        switch (previousParent[index])
+        while (index >= 0 && container[index] is LinkReferenceDefinition)
         {
-            case DefinitionList definitionList:
-                return definitionList;
-
-            case BlankLineBlock:
-                if (index > 0 && previousParent[index - 1] is DefinitionList definitionList2)
-                {
-                    previousParent.RemoveAt(index);
-                    return definitionList2;
-                }
-                break;
+            index--;
         }
-        return null;
+        return index;
+    }
+
+    private static DefinitionList? GetCurrentDefinitionList(ContainerBlock previousParent, int paragraphIndex)
+    {
+        var index = SkipDefinitionsBackward(previousParent, paragraphIndex - 1);
+        if (index < 0) return null;
+        if (previousParent[index] is BlankLineBlock && index > 0 && previousParent[index - 1] is DefinitionList)
+        {
+            previousParent.RemoveAt(index);
+            index--;
+            paragraphIndex--;
+        }
+
+        if (previousParent[index] is not DefinitionList definitionList)
+        {
+            return null;
+        }
+
+        // The list goes after the definitions skipped to reach it, next to its new item:
+        // the next item does not skip them again, which would be quadratic for many items
+        if (index + 1 < paragraphIndex)
+        {
+            previousParent.RemoveAt(index);
+            previousParent.Insert(paragraphIndex - 1, definitionList);
+        }
+        return definitionList;
     }
 
     /// <summary>
