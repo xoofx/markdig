@@ -295,6 +295,19 @@ baz"">
         AssertNormalizeKeepsHtml(input, input, new MarkdownPipelineBuilder().Build());
     }
 
+    [TestCase("-\t> \t<pre>", "- >   <pre>", "<blockquote>\n  <pre>\n</blockquote>")]
+    [TestCase(">  \t<pre>\n> \ta", ">   <pre>\n> \ta", "<blockquote>\n  <pre>\n\ta\n</blockquote>")]
+    [TestCase("  <pre>\n\ta", "  <pre>\n\ta", "  <pre>\n\ta")]
+    public void HtmlBlockIndentedWithTabKeepsItsIndent(string input, string expected, string expectedHtml)
+    {
+        // The tab is two columns wide after `-\t> `, but four columns wide after `- > `, where it would start code.
+        string normalized = Markdown.Normalize(input);
+
+        Assert.AreEqual(expected, normalized);
+        Assert.That(Markdown.ToHtml(normalized), Does.Contain(expectedHtml));
+        Assert.AreEqual(normalized, Markdown.Normalize(normalized));
+    }
+
     [Test]
     public void Paragraph()
     {
