@@ -389,12 +389,40 @@ line3");
 
     [TestCase("A. First\nB. Second")]
     [TestCase("z) Last\nz) Again")]
-    [TestCase("iv. Fourth\nix. Ninth")]
+    [TestCase("z) Last\na) Restart")]
+    [TestCase("xxxx. Forty\ni. Again")]
     [TestCase("XXXIX) Before\nXXXX) After")]
     [TestCase("I) First\nII) Second\n    i. Nested\n    ii. Nested again\nIII) Third")]
     public void NormalizeListExtrasPreservesMarkers(string input)
     {
         AssertNormalizeKeepsHtml(input, input, new MarkdownPipelineBuilder().UseListExtras().Build());
+    }
+
+    [TestCase("A. First\nA. Second", "A. First\nB. Second")]
+    [TestCase("y. First\na. Second\nb. Third", "y. First\nz. Second\nb. Third")]
+    [TestCase("XXXVIII. First\nI. Second\nI. Third", "XXXVIII. First\nXXXIX. Second\nI. Third")]
+    [TestCase("h. Eight\nh. Nine", "h. Eight\ni. Nine")]
+    [TestCase("iv. Fourth\nix. Fifth", "iv. Fourth\nv. Fifth")]
+    [TestCase("iii. Third\ni. Fourth\n   - child", "iii. Third\niv. Fourth\n    - child")]
+    [TestCase("iiii. Fourth\n      ii. Nested", "iv. Fourth\n    ii. Nested")]
+    [TestCase("a. First\niiv. Fifth", "a. First\n\niiiii. Fifth")]
+    [TestCase("> A)\tFirst\r\n> VV) Tenth", "> A) First\n> \n> VV) Tenth")]
+    [TestCase("- outer\n  a. First\n  vv. Tenth", "- outer\n  a. First\n  vv. Tenth")]
+    [TestCase("I. One\nI.", "I. One\nII. ")]
+    public void NormalizeListExtrasKeepsListTypeAndStart(string input, string expected)
+    {
+        AssertNormalizeKeepsHtml(input, expected, new MarkdownPipelineBuilder().UseListExtras().Build());
+    }
+
+    [TestCase("h. First\nh. Second", 'a', 8)]
+    [TestCase("iiii. First\ni. Second", 'i', 4)]
+    public void NormalizeListExtrasRenumbersWithTrivia(string input, char bulletType, int start)
+    {
+        var pipeline = new MarkdownPipelineBuilder().UseListExtras().EnableTrackTrivia().Build();
+        var normalized = Markdown.Normalize(input, pipeline: pipeline);
+        var list = (ListBlock)Markdown.Parse(normalized, pipeline)[0];
+        Assert.AreEqual(bulletType, list.BulletType);
+        Assert.AreEqual(new[] { start, start + 1 }, list.Select(item => ((ListItemBlock)item).Order).ToArray());
     }
 
     [TestCase(false)]

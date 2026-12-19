@@ -23,22 +23,17 @@ public class ListRenderer : NormalizeObjectRenderer<ListBlock>
         renderer.CompactParagraph = !listBlock.IsLoose;
         if (listBlock.IsOrdered)
         {
-            int index = 0;
-            if (listBlock.OrderedStart != null)
-            {
-                switch (listBlock.BulletType)
-                {
-                    case '1':
-                        int.TryParse(listBlock.OrderedStart, out index);
-                        break;
-                }
-            }
+            int.TryParse(listBlock.OrderedStart, out int start);
+            // After a non-Roman list, ListExtras reads a single I, V or X as a letter.
+            bool afterNonRomanList = listBlock.BulletType is 'i' or 'I' && listBlock.Parent is { } parent &&
+                renderer.BlockIndex > 0 && renderer.BlockIndex < parent.Count &&
+                parent[renderer.BlockIndex - 1] is ListBlock { BulletType: not ('i' or 'I') };
             for (var i = 0; i < listBlock.Count; i++)
             {
                 var item = listBlock[i];
                 var listItem = (ListItemBlock) item;
                 renderer.EnsureLine();
-                var marker = FormatMarker(listBlock.BulletType, listItem.Order, index);
+                var marker = FormatMarker(listBlock.BulletType, start + i, listItem.Order, i == 0 && afterNonRomanList);
                 renderer.PushHangingIndent($"{marker}{listBlock.OrderedDelimiter} ");
                 if (listItem.Count == 0)
                 {
@@ -49,12 +44,6 @@ public class ListRenderer : NormalizeObjectRenderer<ListBlock>
                     renderer.WriteChildren(listItem);
                 }
                 renderer.PopIndent();
-                switch (listBlock.BulletType)
-                {
-                    case '1':
-                        index++;
-                        break;
-                }
                 if (i + 1 < listBlock.Count && listBlock.IsLoose)
                 {
                     renderer.EnsureLine();
@@ -88,24 +77,41 @@ public class ListRenderer : NormalizeObjectRenderer<ListBlock>
         }
         renderer.CompactParagraph = compact;
 
-        renderer.FinishBlock(true);
+        // A blank line between nested lists would make the containing list loose.
+        bool betweenNestedLists = compact && listBlock.Parent is ListItemBlock containingItem &&
+            renderer.BlockIndex + 1 < containingItem.Count && containingItem[renderer.BlockIndex + 1] is ListBlock;
+        renderer.FinishBlock(!betweenNestedLists);
     }
 
-    private static string FormatMarker(char bulletType, int order, int index)
+    private static string FormatMarker(char bulletType, int index, int order, bool requireMultipleLetters)
     {
-        if (bulletType is 'a' or 'A' && order is >= 1 and <= 26)
+        if (bulletType is 'a' or 'A')
         {
-            return ((char)(bulletType + order - 1)).ToString();
+            // ListExtras accepts only a single letter. Keep the parsed marker past Z.
+            int letter = index is >= 1 and <= 26 ? index : order;
+            return letter is >= 1 and <= 26 ? ((char)(bulletType + letter - 1)).ToString() : bulletType.ToString();
         }
 
-        if (bulletType is 'i' or 'I' && order > 0)
+        if (bulletType is 'i' or 'I')
         {
-            // ListExtras recognizes only I, V and X, so 40 must be XXXX, not XL.
-            var roman = new string('X', order / 10) + RomanUnits[order % 10];
+            // After XXXIX a conventional numeral needs L. Keep the parsed value
+            // instead of generating unbounded runs of X for long lists of short items.
+            int value = index is >= 1 and <= 39 ? index : order;
+            if (value <= 0)
+            {
+                return bulletType.ToString();
+            }
+
+            var roman = value switch
+            {
+                5 when requireMultipleLetters => "IIIII",
+                10 when requireMultipleLetters => "VV",
+                _ => new string('X', value / 10) + RomanUnits[value % 10],
+            };
             return bulletType == 'i' ? roman.ToLowerInvariant() : roman;
         }
 
-        return index.ToString(CultureInfo.InvariantCulture);
+        return bulletType == '1' ? index.ToString(CultureInfo.InvariantCulture) : "0";
     }
 
     private static readonly string[] RomanUnits = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
