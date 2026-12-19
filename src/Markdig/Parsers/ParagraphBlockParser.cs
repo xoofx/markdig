@@ -187,11 +187,30 @@ public class ParagraphBlockParser : BlockParser
 
                 return BlockState.BreakDiscard;
             }
+
+            if (foundLrd)
+            {
+                KeepAsLastBlock(paragraph);
+            }
         }
 
         block.UpdateSpanEnd(state.Line.End);
 
         return BlockState.Continue;
+    }
+
+    // The first definitions of a document add their group to the document, after this paragraph when it is
+    // a child of the document. A paragraph that stays open must remain the last block: the parsers of the
+    // next lines look at the last block to know that they interrupt a paragraph.
+    private static void KeepAsLastBlock(ParagraphBlock paragraph)
+    {
+        var parent = paragraph.Parent!;
+        int last = parent.Count - 1;
+        if (last > 0 && parent[last] is LinkReferenceDefinitionGroup group && ReferenceEquals(parent[last - 1], paragraph))
+        {
+            parent.RemoveAt(last);
+            parent.Insert(last - 1, group);
+        }
     }
 
     private static char GetHeadingChar(ref StringSlice line, ref int count)

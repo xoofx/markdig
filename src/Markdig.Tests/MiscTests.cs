@@ -166,6 +166,23 @@ public class MiscTests
     }
 
     [Test]
+    public void ParagraphAfterFirstLinkReferenceDefinitionsStaysTheLastBlock()
+    {
+        // "===" is not an underline of a paragraph that only has definitions: it starts a paragraph,
+        // which an empty list item or an ordered list not starting at 1 cannot interrupt
+        TestParser.TestSpec("[a]: /a\n===\n- ", "<h2>===</h2>");
+        TestParser.TestSpec("[a]: /a\n===\n- \nb", "<h2>===</h2>\n<p>b</p>");
+        TestParser.TestSpec("[a]: /a\n===\n2. b", "<p>===\n2. b</p>");
+        TestParser.TestSpec("[a]: /a\n===\n1. b", "<p>===</p>\n<ol>\n<li>b</li>\n</ol>");
+        TestParser.TestSpec("[a]: /a\n===\n[a]", "<p>===\n<a href=\"/a\">a</a></p>");
+        TestParser.TestSpec("> [a]: /a\n> ===\n> - ", "<blockquote>\n<h2>===</h2>\n</blockquote>");
+        TestParser.TestSpec("- [a]: /a\n  ===\n  - ", "<ul>\n<li>\n<h2>===</h2>\n</li>\n</ul>");
+
+        // The paragraph is also the term of a definition list
+        TestParser.TestSpec("[a]: /a\n===\n: b", "<dl>\n<dt>===</dt>\n<dd>b</dd>\n</dl>", "definitionlists");
+    }
+
+    [Test]
     public void TestAltTextIsCorrectlyEscaped()
     {
         TestParser.TestSpec(
