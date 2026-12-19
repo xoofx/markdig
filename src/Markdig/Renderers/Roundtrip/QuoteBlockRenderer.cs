@@ -3,7 +3,6 @@
 // See the license.txt file in the project root for more information.
 
 using Markdig.Syntax;
-using Markdig.Syntax.Inlines;
 
 namespace Markdig.Renderers.Roundtrip;
 
@@ -30,54 +29,21 @@ public class QuoteBlockRenderer : RoundtripObjectRenderer<QuoteBlock>
             var wsa = quoteLine.TriviaAfter.ToString();
             indents[i] = (wsb + quoteChar + spaceAfterQuoteChar + wsa);
         }
-        int emptyQuoteLines = 0;
-        if (quoteBlock.Count == 0)
-        {
-            // since this QuoteBlock instance has no children, indents will not be rendered. We
-            // work around this by adding empty LineBreakInlines to a ParagraphBlock.
-            // Wanted: a more elegant/better solution (although this is not *that* bad).
-            foreach (var quoteLine in quoteBlock.QuoteLines)
-            {
-                // A quote without children cannot have lazy lines: a line without a quote char
-                // is the line that closed the quote and is rendered by the block that follows
-                if (!quoteLine.QuoteChar)
-                {
-                    continue;
-                }
-
-                emptyQuoteLines++;
-                var emptyLeafBlock = new ParagraphBlock
-                {
-                    NewLine = quoteLine.NewLine
-                };
-                var newLine = new LineBreakInline
-                {
-                    NewLine = quoteLine.NewLine
-                };
-                var container = new ContainerInline();
-                container.AppendChild(newLine);
-                emptyLeafBlock.Inline = container;
-                quoteBlock.Add(emptyLeafBlock);
-            }
-        }
 
         renderer.PushIndent(indents);
-        renderer.WriteChildren(quoteBlock);
-        renderer.PopIndent();
-
-        if (emptyQuoteLines == 0)
+        if (quoteBlock.Count == 0)
         {
-            renderer.RenderLinesAfter(quoteBlock);
-        }
-        else if (quoteBlock.LinesAfter is not null)
-        {
-            // The first lines after are the empty quote lines rendered above
-            for (int i = emptyQuoteLines; i < quoteBlock.LinesAfter.Count; i++)
+            // With no children to write the lines, each line break emits its own indent.
+            foreach (var line in quoteBlock.QuoteLines)
             {
-                var line = quoteBlock.LinesAfter[i];
-                renderer.Write(line);
                 renderer.WriteLine(line.NewLine);
             }
         }
+        else
+        {
+            renderer.WriteChildren(quoteBlock);
+        }
+        renderer.PopIndent();
+        renderer.RenderLinesAfter(quoteBlock);
     }
 }

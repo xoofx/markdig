@@ -90,6 +90,8 @@ In the second example, the parse tree is:
 
 Stated differently: Blocks *almost always have* a newline, *often* have *trivia after* and sometimes have *trivia before*.
 
+In an empty block quote, `QuoteBlock.QuoteLines` holds each marker, its whitespace and its line ending. For example, in `>\n\np` only the second newline belongs to `LinesAfter`. The following paragraph has no `LinesBefore`. If the quote instead continues with a child, as in `>\n> p`, the first line break appears in the child’s `LinesBefore` so the renderer can write the first marker before the paragraph.
+
 Keep in mind that paragraphs are a bit of a special case in Markdown.
 This is also the case with trivia parsing, where the `LineBreakInline` is considered part of the paragraph block, and not part of the trivia.
 Consider the following example:
