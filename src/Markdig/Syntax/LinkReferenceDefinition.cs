@@ -147,6 +147,9 @@ public class LinkReferenceDefinition : LeafBlock
     /// </remarks>
     internal bool AllowResolutionInsideOpenLink { get; private protected init; }
 
+    // Preserve the boundary between runs from different paragraphs without a container per run.
+    internal bool IsLastInRun { get; set; }
+
     /// <summary>
     /// Tries to the parse the specified text into a definition.
     /// </summary>

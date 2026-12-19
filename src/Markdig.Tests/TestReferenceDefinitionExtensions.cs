@@ -24,11 +24,10 @@ public class TestReferenceDefinitionExtensions
         var groups = document.Descendants<LinkReferenceDefinitionGroup>().ToArray();
 
         Assert.AreEqual(extension == "AutoIdentifiers" ? 3 : 2, definitions.Length);
-        Assert.AreEqual(trackTrivia ? 0 : extension == "AutoIdentifiers" ? 3 : 2, groups.Length);
+        Assert.IsEmpty(groups);
         Assert.AreEqual(2, parsed.Length);
         Assert.AreEqual(2, parsed.Distinct(ReferenceEqualityComparer.Instance).Count());
         Assert.AreEqual(definitions.Length, definitions.Distinct(ReferenceEqualityComparer.Instance).Count());
-        Assert.AreEqual(groups.Length, groups.Distinct(ReferenceEqualityComparer.Instance).Count());
         AssertOwnership(document);
 
         foreach (var definition in parsed)
@@ -83,6 +82,45 @@ public class TestReferenceDefinitionExtensions
                 Assert.AreEqual(input, roundtrip);
             }
         }
+    }
+
+    [Test]
+    public void StandaloneAttributesSkipDefinitions()
+    {
+        const string input = "[a]: /a\n\n{.red}\n\n[b]: /b\n[c]: /c\n\n# Hi";
+        var pipeline = new MarkdownPipelineBuilder().UseGenericAttributes().Build();
+        Assert.AreEqual("<h1 class=\"red\">Hi</h1>\n", Markdown.ToHtml(input, pipeline));
+    }
+
+    [Test]
+    public void DefinitionsDoNotWrapSimpleDefinitionListParagraphs()
+    {
+        const string input = "[a]: /a\n\nterm\n: [b]: /b\n  [a]";
+        var pipeline = new MarkdownPipelineBuilder().UseDefinitionLists().Build();
+        Assert.AreEqual("<dl>\n<dt>term</dt>\n<dd><a href=\"/a\">a</a></dd>\n</dl>\n", Markdown.ToHtml(input, pipeline));
+    }
+
+    [TestCase("[a]")]
+    [TestCase("[a] [^n]")]
+    public void DefinitionsInMovedOrDroppedFootnotesKeepPrecedence(string body)
+    {
+        var input = "[^n]: [a]: /first\n\n[a]: /last\n\n" + body;
+        var pipeline = new MarkdownPipelineBuilder().UseFootnotes().Build();
+        var normalized = Markdown.Normalize(input, pipeline: pipeline);
+        Assert.True(Markdown.Parse(normalized, pipeline).TryGetLinkReferenceDefinition("a", out var definition));
+        Assert.AreEqual("/first", definition.Url);
+        Assert.AreEqual(1, Count(normalized, "[a]: /first"));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void FootnoteLabelsRemainLocatableWithParsedDefinitions(bool trackTrivia)
+    {
+        const string input = "[a]: /a\n\n[^n]: Note\n\n[a] [^n]";
+        var pipeline = new MarkdownPipelineBuilder { TrackTrivia = trackTrivia }.UseFootnotes().Build();
+        var document = Markdown.Parse(input, pipeline);
+        Assert.True(document.TryGetLinkReferenceDefinition("^n", out var footnote));
+        Assert.AreSame(footnote, document.FindBlockAtPosition(footnote.LabelSpan.Start));
     }
 
     private static void AssertOwnership(ContainerBlock container)

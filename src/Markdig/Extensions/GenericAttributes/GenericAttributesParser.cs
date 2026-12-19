@@ -60,9 +60,9 @@ public class GenericAttributesParser : InlineParser
             {
                 var parent = paragraph.Parent!;
                 var indexOfParagraph = parent.IndexOf(paragraph);
-                if (indexOfParagraph + 1 < parent.Count)
+                if (parent.NextNonReferenceBlock(indexOfParagraph) is { } next)
                 {
-                    objectToAttach = parent[indexOfParagraph + 1];
+                    objectToAttach = next;
                     // We can remove the paragraph as it is empty
                     paragraph.RemoveAfterProcessInlines = true;
                 }

@@ -2,6 +2,7 @@
 // This file is licensed under the BSD-Clause 2 license.
 // See the license.txt file in the project root for more information.
 
+using Markdig.Extensions.Footnotes;
 using Markdig.Helpers;
 using Markdig.Syntax;
 
@@ -235,7 +236,7 @@ public class ParagraphBlockParser : BlockParser
         return (char)0;
     }
 
-    private static void RegisterSourceDefinition(MarkdownDocument document, LinkReferenceDefinition definition)
+    private static void AddSourceDefinition(MarkdownDocument document, ParagraphBlock paragraph, LinkReferenceDefinition definition, ref int insertIndex)
     {
         var references = document.GetLinkReferenceDefinitions(false);
         // An extension may have attached the registry before the first parsed definition.
@@ -246,12 +247,28 @@ public class ParagraphBlockParser : BlockParser
         }
         references.Set(definition.Label!, definition);
         definition.Parent = null;
+
+        var parent = paragraph.Parent!;
+        // Footnotes are reordered or removed after inline processing. Their definitions
+        // still apply to the entire document, in source order, even for an unused note.
+        if (parent is not MarkdownDocument && Block.FindRootMostContainerParent(parent) is FootnoteGroup)
+        {
+            document.Add(definition);
+            return;
+        }
+
+        // Locate the paragraph once per run, after detaching any registry that preceded it.
+        if (insertIndex < 0)
+        {
+            insertIndex = parent.IndexOf(paragraph);
+        }
+        parent.Insert(insertIndex++, definition);
     }
 
     private static bool TryMatchLinkReferenceDefinition(ref StringLineGroup lines, BlockProcessor state, ParagraphBlock paragraph)
     {
-        bool atLeastOneFound = false;
-        LinkReferenceDefinitionGroup? group = null;
+        LinkReferenceDefinition? lastDefinition = null;
+        int insertIndex = -1;
         int lineIndex = 0;
         int charCount = lines.GetCharCount(0, lines.Count);
 
@@ -261,29 +278,16 @@ public class ParagraphBlockParser : BlockParser
             var iterator = lines.ToCharIterator(lineIndex, charCount);
             if (LinkReferenceDefinition.TryParse(ref iterator, out LinkReferenceDefinition? linkReferenceDefinition))
             {
-                RegisterSourceDefinition(state.Document, linkReferenceDefinition);
-                atLeastOneFound = true;
-
                 // Correct the locations of each field
                 linkReferenceDefinition.Line = lines.Lines[lineIndex].Line;
+                linkReferenceDefinition.Column = lines.Lines[lineIndex].Column;
 
                 linkReferenceDefinition.Span = lines.ConvertToAbsoluteSpan(linkReferenceDefinition.Span, lineIndex);
                 linkReferenceDefinition.LabelSpan = lines.ConvertToAbsoluteSpan(linkReferenceDefinition.LabelSpan, lineIndex);
                 linkReferenceDefinition.UrlSpan = lines.ConvertToAbsoluteSpan(linkReferenceDefinition.UrlSpan, lineIndex);
                 linkReferenceDefinition.TitleSpan = lines.ConvertToAbsoluteSpan(linkReferenceDefinition.TitleSpan, lineIndex);
-                // Keep each run of definitions where its paragraph was, while retaining the document-wide lookup.
-                if (group is null)
-                {
-                    group = new LinkReferenceDefinitionGroup
-                    {
-                        Line = linkReferenceDefinition.Line,
-                        Span = linkReferenceDefinition.Span,
-                    };
-                    var parent = paragraph.Parent!;
-                    int index = ReferenceEquals(parent.LastChild, paragraph) ? parent.Count - 1 : parent.IndexOf(paragraph);
-                    parent.Insert(index, group);
-                }
-                group.Set(linkReferenceDefinition.Label!, linkReferenceDefinition);
+                AddSourceDefinition(state.Document, paragraph, linkReferenceDefinition, ref insertIndex);
+                lastDefinition = linkReferenceDefinition;
                 SkipParsedLines(ref lines, in iterator, ref lineIndex, ref charCount);
             }
             else
@@ -292,9 +296,7 @@ public class ParagraphBlockParser : BlockParser
             }
         }
 
-        RemoveParsedLines(ref lines, lineIndex);
-        UpdateStartOfRemainingParagraph(atLeastOneFound, ref lines, paragraph);
-        return atLeastOneFound;
+        return FinishDefinitions(ref lines, lineIndex, paragraph, lastDefinition);
     }
 
     // Moves past the lines that a definition took, as StringLineGroup.Iterator.Remaining does, but without copying the
@@ -338,21 +340,29 @@ public class ParagraphBlockParser : BlockParser
         }
     }
 
-    // The paragraph that remains after its link reference definitions starts at its first remaining line
-    private static void UpdateStartOfRemainingParagraph(bool atLeastOneFound, ref StringLineGroup lines, ParagraphBlock paragraph)
+    private static bool FinishDefinitions(ref StringLineGroup lines, int lineIndex, ParagraphBlock paragraph, LinkReferenceDefinition? lastDefinition)
     {
-        if (atLeastOneFound && lines.Count > 0)
+        if (lastDefinition is null)
+        {
+            return false;
+        }
+
+        lastDefinition.IsLastInRun = true;
+        RemoveParsedLines(ref lines, lineIndex);
+        // The paragraph that remains starts at its first remaining line.
+        if (lines.Count > 0)
         {
             ref var firstLine = ref lines.Lines[0];
             paragraph.Line = firstLine.Line;
             paragraph.Column = firstLine.Column;
             paragraph.Span.Start = firstLine.Slice.Start;
         }
+        return true;
     }
 
     private static bool TryMatchLinkReferenceDefinitionTrivia(ref StringLineGroup lines, BlockProcessor state, ParagraphBlock paragraph)
     {
-        bool atLeastOneFound = false;
+        LinkReferenceDefinition? lastDefinition = null;
         int lineIndex = 0;
         int charCount = lines.GetCharCount(0, lines.Count);
         int insertIndex = -1;
@@ -372,11 +382,9 @@ public class ParagraphBlockParser : BlockParser
                 out SourceSpan unescapedTitle,
                 out SourceSpan triviaAfterTitle))
             {
-                RegisterSourceDefinition(state.Document, lrd);
-                atLeastOneFound = true;
-
                 // Correct the locations of each field
                 lrd.Line = lines.Lines[lineIndex].Line;
+                lrd.Column = lines.Lines[lineIndex].Column;
                 var text = lines.Lines[lineIndex].Slice.Text;
 
                 triviaBeforeLabel = lines.ConvertToAbsoluteSpan(triviaBeforeLabel, lineIndex);
@@ -407,12 +415,8 @@ public class ParagraphBlockParser : BlockParser
                     state.LinesBefore = paragraph.LinesAfter; // ensure closed paragraph with linesafter placed back on stack
                 }
 
-                // The definitions go before the paragraph, in their order
-                if (insertIndex < 0)
-                {
-                    insertIndex = paragraph.Parent!.IndexOf(paragraph);
-                }
-                paragraph.Parent!.Insert(insertIndex++, lrd);
+                AddSourceDefinition(state.Document, paragraph, lrd, ref insertIndex);
+                lastDefinition = lrd;
             }
             else
             {
@@ -420,9 +424,7 @@ public class ParagraphBlockParser : BlockParser
             }
         }
 
-        RemoveParsedLines(ref lines, lineIndex);
-        UpdateStartOfRemainingParagraph(atLeastOneFound, ref lines, paragraph);
-        return atLeastOneFound;
+        return FinishDefinitions(ref lines, lineIndex, paragraph, lastDefinition);
     }
 
 }

@@ -213,6 +213,13 @@ public abstract class ContainerBlock : Block, IList<Block>, IReadOnlyList<Block>
         if (item is null)
             ThrowHelper.ArgumentNullException_item();
 
+        // During parsing the current paragraph is normally last. Scanning from the
+        // start to insert definitions or discard that paragraph makes many runs quadratic.
+        if (ReferenceEquals(LastChild, item))
+        {
+            return Count - 1;
+        }
+
         BlockWrapper[] children = _children;
         for (int i = 0; i < Count && i < children.Length; i++)
         {

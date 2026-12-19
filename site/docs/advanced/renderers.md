@@ -40,8 +40,16 @@ follow that order. Link reference definitions that an extension creates, such as
 those of footnotes or of headings with auto-identifiers, are not written as
 `[label]: url` lines. Parsed link reference definitions keep their position and
 container when normalized, rather than being collected at the first definition.
-Without trivia tracking, the AST contains a group for each run of definitions;
-the document-wide lookup still resolves duplicate labels to the first definition.
+With or without trivia tracking, each parsed `LinkReferenceDefinition` is a direct
+child of its source container, except inside footnotes. Definitions in footnotes
+stay at document level in source order so moving or dropping a note cannot
+change which link wins.
+
+Use `document.Descendants<LinkReferenceDefinition>()` to walk the tree and
+`document.GetLinkReferenceDefinitions(false)` for the document-wide registry.
+When the document contains parsed definitions, the registry is detached and
+extension-generated entries are available through the registry rather than
+the tree. The first definition of a duplicate label still wins.
 
 Link destinations and titles are escaped so that they parse back to the same
 values. Inline links and images keep empty destinations such as `[text]()` and

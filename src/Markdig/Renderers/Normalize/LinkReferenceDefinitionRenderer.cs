@@ -28,6 +28,9 @@ public class LinkReferenceDefinitionRenderer : NormalizeObjectRenderer<LinkRefer
         {
             renderer.Write(' ').Write(NormalizeLinkFormatter.FormatTitle(linkDef.Title, escapeTablePipes: false));
         }
-        renderer.FinishBlock(false);
+        // Only omit the blank line directly in a tight list item. In a nested quote,
+        // for example, the next paragraph could otherwise become the definition's title.
+        bool tightItem = renderer.CompactParagraph && linkDef.Parent is ListItemBlock;
+        renderer.FinishBlock(linkDef.IsLastInRun && !tightItem);
     }
 }

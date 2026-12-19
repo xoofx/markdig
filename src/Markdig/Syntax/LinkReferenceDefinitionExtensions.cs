@@ -55,8 +55,13 @@ public static class LinkReferenceDefinitionExtensions
     }
 
     /// <summary>
-    /// Gets link reference definitions.
+    /// Gets the document-wide registry of link reference definitions.
     /// </summary>
+    /// <remarks>
+    /// Parsed definitions belong to their source containers, not to the registry in the syntax tree.
+    /// The registry also includes definitions supplied by extensions. The <paramref name="addGroup"/>
+    /// flag only applies when creating the registry.
+    /// </remarks>
     public static LinkReferenceDefinitionGroup GetLinkReferenceDefinitions(this MarkdownDocument document, bool addGroup)
     {
         var references = document.GetData(DocumentKey) as LinkReferenceDefinitionGroup;
@@ -64,7 +69,6 @@ public static class LinkReferenceDefinitionExtensions
         {
             references = new LinkReferenceDefinitionGroup();
             document.SetData(DocumentKey, references);
-            // don't add the LinkReferenceDefinitionGroup when tracking trivia
             if (addGroup)
             {
                 document.Add(references);

@@ -719,11 +719,23 @@ asdf
     [TestCase("[a]: /a\n\n# Section\n\n[b]: /b\n\n[a] [b]")]
     [TestCase("> [a]: /a\n> \n> [a]")]
     [TestCase("- [a]: /a\n  \n  [a]")]
+    [TestCase("- [a]: /a\n  [a]\n- b")]
+    [TestCase("> - [a]: /a\n>   [b]: /b\n>   [a] [b]")]
+    [TestCase("- > [a]: /a\n  > \n  > (hello)\n\n[a]")]
     [TestCase("[a]: /a\n\n[a]\n\n[a]: /other")]
     public void LinkReferenceDefinitionsKeepTheirContainersAndResolution(string input)
     {
         AssertNormalizeKeepsHtml(input, input, new MarkdownPipelineBuilder().Build());
         AssertNormalizeKeepsHtml(input, input, new MarkdownPipelineBuilder().UseAdvancedExtensions().Build());
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void LinkReferenceDefinitionRunsBeforeText(bool trackTrivia)
+    {
+        const string input = "[a]: /a\r\n[b]:\t/b\r\n\r\n[c]: /c\r\n[a] [b] [c]";
+        const string expected = "[a]: /a\n[b]: /b\n\n[c]: /c\n\n[a] [b] [c]";
+        AssertNormalizeKeepsHtml(input, expected, new MarkdownPipelineBuilder { TrackTrivia = trackTrivia }.Build());
     }
 
     [Test]
