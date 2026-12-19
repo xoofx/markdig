@@ -21,13 +21,16 @@ public class ListRenderer : NormalizeObjectRenderer<ListBlock>
         renderer.EnsureLine();
         var compact = renderer.CompactParagraph;
         renderer.CompactParagraph = !listBlock.IsLoose;
+        // The block index is the index of this list only when its parent writes it with its other children.
+        var parent = listBlock.Parent;
+        int blockIndex = renderer.BlockIndex;
+        bool hasSiblings = parent is not null && (uint)blockIndex < (uint)parent.Count && ReferenceEquals(parent[blockIndex], listBlock);
         if (listBlock.IsOrdered)
         {
             int.TryParse(listBlock.OrderedStart, out int start);
             // After a non-Roman list, ListExtras reads a single I, V or X as a letter.
-            bool afterNonRomanList = listBlock.BulletType is 'i' or 'I' && listBlock.Parent is { } parent &&
-                renderer.BlockIndex > 0 && renderer.BlockIndex < parent.Count &&
-                parent[renderer.BlockIndex - 1] is ListBlock { BulletType: not ('i' or 'I') };
+            bool afterNonRomanList = listBlock.BulletType is 'i' or 'I' && hasSiblings && blockIndex > 0 &&
+                parent![blockIndex - 1] is ListBlock { BulletType: not ('i' or 'I') };
             for (var i = 0; i < listBlock.Count; i++)
             {
                 var item = listBlock[i];
@@ -78,8 +81,8 @@ public class ListRenderer : NormalizeObjectRenderer<ListBlock>
         renderer.CompactParagraph = compact;
 
         // A blank line between nested lists would make the containing list loose.
-        bool betweenNestedLists = compact && listBlock.Parent is ListItemBlock containingItem &&
-            renderer.BlockIndex + 1 < containingItem.Count && containingItem[renderer.BlockIndex + 1] is ListBlock;
+        bool betweenNestedLists = compact && hasSiblings && parent is ListItemBlock &&
+            blockIndex + 1 < parent.Count && parent[blockIndex + 1] is ListBlock;
         renderer.FinishBlock(!betweenNestedLists);
     }
 
