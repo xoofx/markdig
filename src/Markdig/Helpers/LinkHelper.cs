@@ -204,7 +204,9 @@ public static class LinkHelper
         for (int i = 0; i < headingText.Length; i++)
         {
             var c = headingText[i];
-            if (char.IsLetterOrDigit(c) || c == '-' || c == '_')
+            // Combining marks (Arabic harakat, Devanagari matras, Hebrew niqqud, Thai vowel signs...)
+            // are kept like GitHub does; dropping them changes the spelling of the identifier.
+            if (char.IsLetterOrDigit(c) || c == '-' || c == '_' || IsCombiningMark(c))
             {
                 headingBuffer.Append(char.ToLowerInvariant(c));
             }
@@ -214,6 +216,14 @@ public static class LinkHelper
             }
         }
         return headingBuffer.ToString();
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool IsCombiningMark(char c)
+    {
+        return CharUnicodeInfo.GetUnicodeCategory(c) is UnicodeCategory.NonSpacingMark
+            or UnicodeCategory.SpacingCombiningMark
+            or UnicodeCategory.EnclosingMark;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

@@ -497,6 +497,10 @@ public class TestLinkHelper
     [TestCase("[HTML], [S5], or [RTF]?", "html-s5-or-rtf")]
     [TestCase("3. Applications", "3-applications")]
     [TestCase("33", "33")]
+    [TestCase("\u0627\u0644\u0633\u0651\u064E\u0644\u0627\u0645 \u0639\u0644\u064A\u0643\u0645", "\u0627\u0644\u0633\u0651\u064E\u0644\u0627\u0645-\u0639\u0644\u064A\u0643\u0645")] // Arabic shadda + fatha
+    [TestCase("\u0939\u093F\u0928\u094D\u0926\u0940 \u092D\u093E\u0937\u093E", "\u0939\u093F\u0928\u094D\u0926\u0940-\u092D\u093E\u0937\u093E")] // Devanagari matras + virama
+    [TestCase("\u0E2A\u0E27\u0E31\u0E2A\u0E14\u0E35 \u0E04\u0E23\u0E31\u0E1A", "\u0E2A\u0E27\u0E31\u0E2A\u0E14\u0E35-\u0E04\u0E23\u0E31\u0E1A")] // Thai mai han-akat + sara ii
+    [TestCase("e\u0301", "e\u0301")] // decomposed acute accent
     public void TestUrilizeGfm(string input, string expectedResult)
     {
         Assert.AreEqual(expectedResult, LinkHelper.UrilizeAsGfm(input));
