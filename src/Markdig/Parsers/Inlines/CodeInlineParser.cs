@@ -31,7 +31,9 @@ public class CodeInlineParser : InlineParser
     public override bool Match(InlineProcessor processor, ref StringSlice slice)
     {
         char match = slice.CurrentChar;
-        if (slice.PeekCharExtra(-1) == match)
+        // A backtick string must not be preceded by a backtick, but a backslash-escaped backtick
+        // is a literal character and is not part of a backtick string (e.g. "\``code`").
+        if (slice.PeekCharExtra(-1) == match && !IsPrecededByEscapedChar(processor, slice))
         {
             return false;
         }
@@ -109,8 +111,8 @@ public class CodeInlineParser : InlineParser
 
         // Remove one space from front and back if the string is not all spaces
         if (rawContent.Length > 2 &&
-            rawContent[0] is ' ' or '\n' &&
-            rawContent[rawContent.Length - 1] is ' ' or '\n' &&
+            rawContent[0] is ' ' or '\r' or '\n' &&
+            rawContent[rawContent.Length - 1] is ' ' or '\r' or '\n' &&
             rawContent.ContainsAnyExcept(' ', '\r', '\n'))
         {
             content.Offset++;
@@ -158,15 +160,24 @@ public class CodeInlineParser : InlineParser
 
             builder.Append(content.Slice(0, i));
 
-            if (content[i] == '\n')
+            builder.Append(' ');
+            if (content[i] == '\r' && i + 1 < content.Length && content[i + 1] == '\n')
             {
-                // Transform '\n' into a single space
-                builder.Append(' ');
+                i++;
             }
 
             content = content.Slice(i + 1);
         }
 
         return builder.ToString();
+    }
+
+    private static bool IsPrecededByEscapedChar(InlineProcessor processor, StringSlice slice)
+    {
+        // The escape parser emits the escaped character as a literal starting at that character, which is still
+        // the current inline here. Later literal text can be appended to it, so only its start is checked.
+        return processor.Inline is LiteralInline { IsFirstCharacterEscaped: true } escaped
+            && ReferenceEquals(escaped.Content.Text, slice.Text)
+            && escaped.Content.Start == slice.Start - 1;
     }
 }
