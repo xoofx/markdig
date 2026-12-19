@@ -1,3 +1,4 @@
+using Markdig.Renderers.Roundtrip;
 using static Markdig.Tests.TestRoundtrip;
 
 namespace Markdig.Tests.RoundtripSpecs;
@@ -5,6 +6,23 @@ namespace Markdig.Tests.RoundtripSpecs;
 [TestFixture]
 public class TestOrderedList
 {
+    [TestCase("A. First\nB. Second")]
+    [TestCase("z) Last\nz) Again")]
+    [TestCase("iiii. Fourth\niv. Four")]
+    [TestCase("IV) One\r\nIX) Two\r\n")]
+    [TestCase("I) First\nII) Second\n    i. Nested\n    ii. Nested again")]
+    public void ListExtrasPreservesOriginalMarkers(string markdown)
+    {
+        var pipeline = new MarkdownPipelineBuilder().UseListExtras().EnableTrackTrivia().Build();
+        var document = Markdown.Parse(markdown, pipeline);
+        var writer = new StringWriter();
+        var renderer = new RoundtripRenderer(writer);
+        pipeline.Setup(renderer);
+        renderer.Write(document);
+
+        Assert.That(writer.ToString(), Is.EqualTo(markdown));
+    }
+
     [TestCase("1. i")]
     [TestCase("1.  i")]
     [TestCase("1. i ")]

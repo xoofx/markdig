@@ -68,6 +68,8 @@ Pass the same pipeline to `Markdown.Normalize` to keep the list type, case, star
 
 List extras accepts single letters and Roman numerals made of `I`, `V`, and `X` (or their lowercase equivalents). Beyond `Z` or `XXXIX`, Markdig uses each remaining item's parsed value instead of continuing the sequence. For example, 40 is written as `XXXX`, not `XL`. A Roman list immediately after a non-Roman list uses `IIIII` or `VV` for a starting value of 5 or 10 so the marker isn't read as a single letter.
 
+With `.EnableTrackTrivia()`, `RoundtripRenderer` preserves each original marker, including repeated letters and Roman numeral spellings such as `iiii.`.
+
 ## HTML output
 
 The `type` attribute is set on the `<ol>` element:
