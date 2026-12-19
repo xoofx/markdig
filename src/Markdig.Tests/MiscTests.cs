@@ -452,6 +452,20 @@ $$
         TestParser.TestSpec(input, expected, new MarkdownPipelineBuilder().UseGridTables().Build());
     }
 
+    // The content of a cell starts at the column of the cell: text right after the `|` is not indented by that column.
+    [TestCase("+---+---+\n|a  |b  |\n+---+---+", "<td>a</td>\n<td>b</td>")]
+    [TestCase("+------+------+\n|a     |b     |\n|c     |d     |\n+------+------+", "<td>a\nc</td>\n<td>b\nd</td>")]
+    [TestCase("+------+------+\n|- a   |> b   |\n|- c   |> d   |\n+------+------+", "<td>\n<ul>\n<li>a</li>\n<li>c</li>\n</ul>\n</td>\n<td>\n<blockquote>\n<p>b\nd</p>\n</blockquote>\n</td>")]
+    [TestCase("+---+---------+\n|a  |    code |\n+---+---------+", "<td>a</td>\n<td>\n<pre><code>code\n</code></pre>\n</td>")]
+    [TestCase("+----+-----+\n|a\t  |    x|\n+----+-----+", "<td>a</td>\n<td>\n<pre><code>x\n</code></pre>\n</td>")]
+    public void TestGridTableCellStartsAtItsColumn(string input, string expectedCells)
+    {
+        foreach (var pipeline in new[] { new MarkdownPipelineBuilder().UseGridTables().Build(), new MarkdownPipelineBuilder().UseAdvancedExtensions().Build() })
+        {
+            Assert.That(Markdown.ToHtml(input, pipeline), Does.Contain(expectedCells));
+        }
+    }
+
     [Test]
     public void TestDefinitionListInListItemWithBlankLine()
     {

@@ -18,7 +18,10 @@ namespace Markdig.Parsers;
 public class BlockProcessor
 {
     private int currentStackIndex;
+    // Where the line being processed starts. It is not the start of the source line, and not column 0,
+    // for a part of a line (the cell of a grid table).
     private int originalLineStart;
+    private int originalLineColumn;
 
     // A tab can start at any column. Remember when we consumed only part of it,
     // including at the saved position that GoToColumn can rewind to.
@@ -336,8 +339,8 @@ public class BlockProcessor
         {
             isInsideTab = isInsideTabBeforeIndent = false;
             Line.Start = originalLineStart;
-            Column = 0;
-            ColumnBeforeIndent = 0;
+            Column = originalLineColumn;
+            ColumnBeforeIndent = originalLineColumn;
             StartBeforeIndent = originalLineStart;
         }
         for (; Line.Start <= Line.End && Column < newColumn; Line.Start++)
@@ -406,8 +409,8 @@ public class BlockProcessor
 
         // If we have found the first space, we need to recalculate the correct column
         Line.Start = originalLineStart;
-        Column = 0;
-        ColumnBeforeIndent = 0;
+        Column = originalLineColumn;
+        ColumnBeforeIndent = originalLineColumn;
         StartBeforeIndent = originalLineStart;
 
         for (; Line.Start < targetStart; Line.Start++)
@@ -1051,9 +1054,10 @@ public class BlockProcessor
         Line = newLine;
         isInsideTab = isInsideTabBeforeIndent = false;
         Column = column;
-        ColumnBeforeIndent = 0;
+        ColumnBeforeIndent = column;
         StartBeforeIndent = Start;
-        originalLineStart = newLine.Start - column;
+        originalLineStart = newLine.Start;
+        originalLineColumn = column;
         TriviaStart = newLine.Start;
     }
 
@@ -1087,6 +1091,7 @@ public class BlockProcessor
 
         currentStackIndex = 0;
         originalLineStart = 0;
+        originalLineColumn = 0;
         CurrentLineStartPosition = 0;
         ColumnBeforeIndent = 0;
         StartBeforeIndent = 0;
