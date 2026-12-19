@@ -269,6 +269,8 @@ public class EmphasisInlineParser : InlineParser, IPostInlineProcessor
         for (int i = 0; i < delimiters.Count; i++)
         {
             var closeDelimiter = delimiters[i];
+            closeDelimiter.RunLength = closeDelimiter.DelimiterCount;
+
             // Skip delimiters not supported by this instance
             EmphasisDescriptor? emphasisDesc = emphasisMap![closeDelimiter.DelimiterChar];
             if (emphasisDesc is null)
@@ -288,10 +290,10 @@ public class EmphasisInlineParser : InlineParser, IPostInlineProcessor
                     {
                         var previousOpenDelimiter = delimiters[j];
 
+                        // This compares the lengths of the runs in the source, not the number of delimiters that are left
                         var isOddMatch = ((closeDelimiter.Type & DelimiterType.Open) != 0 || (previousOpenDelimiter.Type & DelimiterType.Close) != 0) &&
-                                         previousOpenDelimiter.DelimiterCount != closeDelimiter.DelimiterCount &&
-                                         (previousOpenDelimiter.DelimiterCount + closeDelimiter.DelimiterCount) % 3 == 0 &&
-                                         (previousOpenDelimiter.DelimiterCount % 3 != 0 || closeDelimiter.DelimiterCount % 3 != 0);
+                                         (previousOpenDelimiter.RunLength + closeDelimiter.RunLength) % 3 == 0 &&
+                                         closeDelimiter.RunLength % 3 != 0;
 
                         if (previousOpenDelimiter.DelimiterChar == closeDelimiter.DelimiterChar &&
                             (previousOpenDelimiter.Type & DelimiterType.Open) != 0 &&
