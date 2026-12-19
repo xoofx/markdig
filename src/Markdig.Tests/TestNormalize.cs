@@ -53,6 +53,29 @@ public class TestNormalize
     }
 
     [Test]
+    public void SyntaxHeadlineEndingWithLineBreak()
+    {
+        // A line break that ends the heading does not split its text: the heading stays an ATX heading
+        AssertSyntax("# Headline\n", new HeadingBlock(null)
+        {
+            HeaderChar = '#',
+            Level = 1,
+            Inline = new ContainerInline().AppendChild(new LiteralInline("Headline")).AppendChild(new LineBreakInline()),
+        });
+    }
+
+    [Test]
+    public void SyntaxHeadlineWithLineBreak()
+    {
+        AssertSyntax("Head\nline\n---", new HeadingBlock(null)
+        {
+            HeaderChar = '#',
+            Level = 2,
+            Inline = new ContainerInline().AppendChild(new LiteralInline("Head")).AppendChild(new LineBreakInline()).AppendChild(new LiteralInline("line")),
+        });
+    }
+
+    [Test]
     public void SyntaxHeadlineLevel7()
     {
         AssertSyntax("####### Headline", new HeadingBlock(null) {
@@ -172,6 +195,17 @@ public class TestNormalize
         AssertNormalizeNoTrim("# Heading\nAnd Text1\n\nAndText2", options: new NormalizeOptions() { EmptyLineAfterHeading = false });
 
         AssertNormalizeNoTrim("Heading\n=======\n\ntext after two newlines", "# Heading\n\ntext after two newlines");
+    }
+
+    [TestCase("a\nb\n---", "a\nb\n---")]
+    [TestCase("a\nb\n=", "a\nb\n===")]
+    [TestCase("a\\\nb  \nc\n-\ntext", "a\\\nb  \nc\n---\n\ntext")]
+    [TestCase("> a\n> *b\n> c*\n> ===", "> a\n> *b\n> c*\n> ===")]
+    [TestCase("- a\n  b\n  ---\n- c", "- a\n  b\n  ---\n- c")]
+    public void SetextHeadingWithLineBreaksStaysSetext(string input, string expected)
+    {
+        // An ATX heading cannot span several lines
+        AssertNormalizeKeepsHtml(input, expected, new MarkdownPipelineBuilder().Build());
     }
 
     [Test]

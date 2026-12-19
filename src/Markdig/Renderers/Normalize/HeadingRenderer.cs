@@ -3,6 +3,7 @@
 // See the license.txt file in the project root for more information.
 
 using Markdig.Syntax;
+using Markdig.Syntax.Inlines;
 
 namespace Markdig.Renderers.Normalize;
 
@@ -25,7 +26,17 @@ public class HeadingRenderer : NormalizeObjectRenderer<HeadingBlock>
     /// Writes the object to the specified renderer.
     /// </summary>
     protected override void Write(NormalizeRenderer renderer, HeadingBlock obj)
-    {        
+    {
+        // An ATX heading cannot span several lines: only a setext heading keeps the line breaks
+        if (obj.Level is 1 or 2 && HasLineBreak(obj))
+        {
+            renderer.WriteLeafInline(obj);
+            renderer.EnsureLine();
+            renderer.Write(obj.Level == 1 ? "===" : "---");
+            renderer.FinishBlock(renderer.Options.EmptyLineAfterHeading);
+            return;
+        }
+
         if (obj.Level is > 0 and <= 6)
         {
             renderer.Write(HeadingTexts[obj.Level - 1]);
@@ -39,5 +50,25 @@ public class HeadingRenderer : NormalizeObjectRenderer<HeadingBlock>
         renderer.WriteLeafInline(obj);
 
         renderer.FinishBlock(renderer.Options.EmptyLineAfterHeading);
+    }
+
+    private static bool HasLineBreak(HeadingBlock heading)
+    {
+        if (heading.Inline is { } inline)
+        {
+            foreach (var lineBreak in inline.Descendants<LineBreakInline>())
+            {
+                // A line break that ends the heading does not split its text
+                for (Inline? current = lineBreak; current is not null; current = current.Parent)
+                {
+                    if (current.NextSibling is not null)
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
     }
 }

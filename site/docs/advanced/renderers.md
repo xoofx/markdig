@@ -23,6 +23,10 @@ space-after-quote option, rather than dropping the list item. Empty list items
 also retain a trailing space after their marker; normalization is not an exact
 whitespace round-trip.
 
+Headings are written as ATX headings (`# Heading`). A setext heading whose text
+spans several lines stays a setext heading, underlined with `===` or `---`, as an
+ATX heading cannot contain a line break.
+
 A fenced code block is written between fences of its opening length, made longer
 when a line of its code would close them; a block without a closing fence, ended by
 the end of the document or of its container, gets one. Its info string and arguments
