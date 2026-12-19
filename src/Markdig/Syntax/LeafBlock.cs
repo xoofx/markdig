@@ -79,6 +79,20 @@ public abstract class LeafBlock : Block
     /// <param name="trackTrivia">Whether to keep track of trivia such as whitespace, extra heading characters and unescaped string values.</param>
     public void AppendLine(ref StringSlice slice, int column, int line, int sourceLinePosition, bool trackTrivia)
     {
+        AppendLine(ref slice, column, line, sourceLinePosition, trackTrivia, CharHelper.IsAcrossTab(column));
+    }
+
+    /// <summary>
+    /// Appends the specified line to this instance.
+    /// </summary>
+    /// <param name="slice">The slice.</param>
+    /// <param name="column">The column.</param>
+    /// <param name="line">The line.</param>
+    /// <param name="sourceLinePosition"></param>
+    /// <param name="trackTrivia">Whether to keep track of trivia such as whitespace, extra heading characters and unescaped string values.</param>
+    /// <param name="isInsideTab">Whether <paramref name="column"/> is inside the tab at the start of <paramref name="slice"/>, i.e. the tab was partially consumed.</param>
+    internal void AppendLine(ref StringSlice slice, int column, int line, int sourceLinePosition, bool trackTrivia, bool isInsideTab)
+    {
         if (Lines.Lines is null)
         {
             Lines = new StringLineGroup(4, ProcessInlines);
@@ -87,7 +101,7 @@ public abstract class LeafBlock : Block
         var stringLine = new StringLine(ref slice, line, column, sourceLinePosition, slice.NewLine);
         // Regular case: we are not in the middle of a tab
 
-        if (slice.CurrentChar == '\t' && CharHelper.IsAcrossTab(column) && !trackTrivia)
+        if (slice.CurrentChar == '\t' && isInsideTab && !trackTrivia)
         {
             // We need to expand tabs to spaces
             var builder = new ValueStringBuilder(stackalloc char[ValueStringBuilder.StackallocThreshold]);

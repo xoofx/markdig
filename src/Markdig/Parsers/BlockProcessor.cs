@@ -432,6 +432,32 @@ public class BlockProcessor
     }
 
     /// <summary>
+    /// Returns whether <see cref="Column"/> is inside the tab at the current position, i.e. the tab was only
+    /// partially consumed. A tab that starts exactly at <see cref="Column"/> is not partially consumed,
+    /// even if <see cref="Column"/> is not a tab stop.
+    /// </summary>
+    private bool IsColumnInsideTab()
+    {
+        if (Line.CurrentChar != '\t' || !CharHelper.IsAcrossTab(Column))
+        {
+            return false;
+        }
+
+        if (originalLineStart < 0)
+        {
+            return true;
+        }
+
+        int tabColumn = 0;
+        for (int i = originalLineStart; i < Line.Start; i++)
+        {
+            tabColumn = Line.Text[i] == '\t' ? CharHelper.AddTab(tabColumn) : tabColumn + 1;
+        }
+
+        return tabColumn != Column;
+    }
+
+    /// <summary>
     /// Moves to the position to the code indent (<see cref="ColumnBeforeIndent"/> + 4 spaces).
     /// </summary>
     /// <param name="columnOffset">The column offset to apply to this indent.</param>
@@ -777,7 +803,7 @@ public class BlockProcessor
                         }
                     }
 
-                    Unsafe.As<LeafBlock>(block).AppendLine(ref Line, Column, LineIndex, CurrentLineStartPosition, TrackTrivia);
+                    Unsafe.As<LeafBlock>(block).AppendLine(ref Line, Column, LineIndex, CurrentLineStartPosition, TrackTrivia, IsColumnInsideTab());
                 }
             }
 
@@ -933,7 +959,7 @@ public class BlockProcessor
                         UnwindAllIndents();
                     }
 
-                    Unsafe.As<ParagraphBlock>(currentBlock).AppendLine(ref Line, Column, LineIndex, CurrentLineStartPosition, TrackTrivia);
+                    Unsafe.As<ParagraphBlock>(currentBlock).AppendLine(ref Line, Column, LineIndex, CurrentLineStartPosition, TrackTrivia, IsColumnInsideTab());
                 }
                 if (TrackTrivia)
                 {
@@ -1004,7 +1030,7 @@ public class BlockProcessor
                         }
                     }
 
-                    Unsafe.As<LeafBlock>(block).AppendLine(ref Line, Column, LineIndex, CurrentLineStartPosition, TrackTrivia);
+                    Unsafe.As<LeafBlock>(block).AppendLine(ref Line, Column, LineIndex, CurrentLineStartPosition, TrackTrivia, IsColumnInsideTab());
                 }
 
                 if (newBlocks.Count > 0)

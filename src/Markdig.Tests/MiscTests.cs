@@ -738,4 +738,18 @@ Continued 3a</p>
     {
         TestParser.TestSpec(markdown, expected);
     }
+
+    // A tab that starts exactly where the content of an indented code block starts is kept, even when
+    // that column is not a tab stop. Only a tab that the indentation partially consumed becomes spaces.
+    [TestCase(">     \tfoo", "<blockquote>\n<pre><code>\tfoo\n</code></pre>\n</blockquote>\n")]
+    [TestCase(">     \t\tfoo", "<blockquote>\n<pre><code>\t\tfoo\n</code></pre>\n</blockquote>\n")]
+    [TestCase("1. >     \tfoo", "<ol>\n<li>\n<blockquote>\n<pre><code>\tfoo\n</code></pre>\n</blockquote>\n</li>\n</ol>\n")]
+    [TestCase("- a\n\n      \tfoo", "<ul>\n<li>\n<p>a</p>\n<pre><code>\tfoo\n</code></pre>\n</li>\n</ul>\n")]
+    [TestCase("-\t  \t  \tfoo", "<ul>\n<li>\n<pre><code>\t  \tfoo\n</code></pre>\n</li>\n</ul>\n")]
+    [TestCase(">    \tfoo", "<blockquote>\n<pre><code>  foo\n</code></pre>\n</blockquote>\n")]
+    [TestCase(">      \tfoo", "<blockquote>\n<pre><code> \tfoo\n</code></pre>\n</blockquote>\n")]
+    public void TestTabAtStartOfIndentedCode(string markdown, string expected)
+    {
+        TestParser.TestSpec(markdown, expected);
+    }
 }
