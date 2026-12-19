@@ -226,6 +226,7 @@ public static class LinkHelper
             or UnicodeCategory.EnclosingMark;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool IsReservedPunctuation(char c)
     {
         return c == '_' || c == '-' || c == '.';
