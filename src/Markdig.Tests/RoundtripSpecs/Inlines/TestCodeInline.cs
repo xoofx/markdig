@@ -60,6 +60,9 @@ namespace Markdig.Tests.RoundtripSpecs.Inlines
             RoundTrip(value);
         }
 
+        [TestCase("\\``\r`")]
+        [TestCase("> \\``a\r\n> b`")]
+        [TestCase("> - \\```a\r>   b\n>   c``")]
         [TestCase("`\na\n`")]
         [TestCase("`\na\r`")]
         [TestCase("`\na\r\n`")]

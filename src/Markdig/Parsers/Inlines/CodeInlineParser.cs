@@ -111,8 +111,8 @@ public class CodeInlineParser : InlineParser
 
         // Remove one space from front and back if the string is not all spaces
         if (rawContent.Length > 2 &&
-            rawContent[0] is ' ' or '\n' &&
-            rawContent[rawContent.Length - 1] is ' ' or '\n' &&
+            rawContent[0] is ' ' or '\r' or '\n' &&
+            rawContent[rawContent.Length - 1] is ' ' or '\r' or '\n' &&
             rawContent.ContainsAnyExcept(' ', '\r', '\n'))
         {
             content.Offset++;
@@ -160,10 +160,10 @@ public class CodeInlineParser : InlineParser
 
             builder.Append(content.Slice(0, i));
 
-            if (content[i] == '\n')
+            builder.Append(' ');
+            if (content[i] == '\r' && i + 1 < content.Length && content[i + 1] == '\n')
             {
-                // Transform '\n' into a single space
-                builder.Append(' ');
+                i++;
             }
 
             content = content.Slice(i + 1);
