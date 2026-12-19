@@ -52,6 +52,15 @@ public class DefinitionListParser : BlockParser
             return BlockState.None;
         }
 
+        // The link reference definitions that start an open paragraph are not terms. When no line remains,
+        // there is no term: the line continues the paragraph, as it does without definition lists.
+        if (StartsWithLabel(paragraphBlock) && processor.IsOpen(paragraphBlock) &&
+            ParagraphBlockParser.TakeLinkReferenceDefinitions(processor, paragraphBlock) && paragraphBlock.Lines.Count == 0)
+        {
+            processor.GoToColumn(startColumn);
+            return BlockState.None;
+        }
+
         if (delta > 4)
         {
             processor.GoToColumn(column + 4);
@@ -107,6 +116,18 @@ public class DefinitionListParser : BlockParser
         currentDefinitionList.UpdateSpanEnd(processor.Line.End);
 
         return BlockState.Continue;
+    }
+
+    private static bool StartsWithLabel(ParagraphBlock paragraph)
+    {
+        if (paragraph.Lines.Count == 0)
+        {
+            return false;
+        }
+
+        var line = paragraph.Lines.Lines[0].Slice;
+        line.TrimStart();
+        return line.CurrentChar == '[';
     }
 
     private static int SkipDefinitionsBackward(ContainerBlock container, int index)

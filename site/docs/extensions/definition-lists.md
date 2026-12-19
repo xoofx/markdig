@@ -89,3 +89,6 @@ Term B
   indented by at least four spaces or a tab, whatever the width of the marker.
 - A line beginning with `:` or `~` that is not a valid definition marker keeps
   that character, whether it continues the current definition or starts a new term.
+- Link reference definitions (`[label]: url`) are not terms and do not separate a term from
+  its definition or one item of the list from the next. A `:` line that follows only link
+  reference definitions is not a definition.

@@ -114,6 +114,21 @@ public class TestReferenceDefinitionExtensions
         Assert.AreEqual(expected, Markdown.ToHtml(input, pipeline));
     }
 
+    [TestCase("[a]: /a\nterm\n:   def\n\n[a]", "<dl>\n<dt>term</dt>\n<dd>def</dd>\n</dl>\n<p><a href=\"/a\">a</a></p>\n")]
+    [TestCase("[a]: /a\n[b]: /b\nt1\nt2\n:   [a] [b]", "<dl>\n<dt>t1</dt>\n<dt>t2</dt>\n<dd><a href=\"/a\">a</a> <a href=\"/b\">b</a></dd>\n</dl>\n")]
+    [TestCase("[a]: /a\n:   def\n\n[a]", "<p>:   def</p>\n<p><a href=\"/a\">a</a></p>\n")]
+    [TestCase("- [a]: /a\n:   def", "<ul>\n<li>:   def</li>\n</ul>\n")]
+    [TestCase("[a] text\n:   def", "<dl>\n<dt>[a] text</dt>\n<dd>def</dd>\n</dl>\n")]
+    [TestCase("- [a]: /a\n  term\n  :   [a]\n- b", "<ul>\n<li>\n<dl>\n<dt>term</dt>\n<dd><a href=\"/a\">a</a></dd>\n</dl>\n</li>\n<li>b</li>\n</ul>\n")]
+    public void DefinitionsBeforeTermsAreNotTerms(string input, string expected)
+    {
+        var pipeline = new MarkdownPipelineBuilder().UseDefinitionLists().Build();
+        Assert.AreEqual(expected, Markdown.ToHtml(input, pipeline));
+
+        var document = Markdown.Parse(input, pipeline);
+        AssertOwnership(document);
+    }
+
     [TestCase("- [a]: /a\n\n  text\n- b", "<ul>\n<li><p>text</p>\n</li>\n<li><p>b</p>\n</li>\n</ul>\n")]
     [TestCase("- [a]: /a\n  [b]: /b\n\n  text\n\n  more", "<ul>\n<li><p>text</p>\n<p>more</p>\n</li>\n</ul>\n")]
     public void ParagraphAfterDefinitionsIsWrittenAsTheFirstBlock(string input, string expected)
