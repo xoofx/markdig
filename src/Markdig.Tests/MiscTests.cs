@@ -438,6 +438,20 @@ $$
         TestParser.TestSpec(input, expected, new MarkdownPipelineBuilder().UseGridTables().Build());
     }
 
+    [TestCase("+-\ntext", "<p>+-\ntext</p>")]
+    [TestCase("+-\n# h", "<p>+-</p>\n<h1>h</h1>")]
+    [TestCase("+-\n> q", "<p>+-</p>\n<blockquote>\n<p>q</p>\n</blockquote>")]
+    [TestCase("+-\n\ntext", "<p>+-</p>\n<p>text</p>")]
+    [TestCase("+-\n\n===", "<p>+-</p>\n<p>===</p>")]
+    [TestCase("+-+\n| a |\ntext", "<table>\n<col style=\"width:100%\" />\n<tbody>\n<tr>\n<td>a</td>\n</tr>\n</tbody>\n</table>\n<p>text</p>")]
+    [TestCase("+-+\n| a |\n\ntext", "<table>\n<col style=\"width:100%\" />\n<tbody>\n<tr>\n<td>a</td>\n</tr>\n</tbody>\n</table>\n<p>text</p>")]
+    public void TestGridTableKeepsTheLineThatEndsIt(string input, string expected)
+    {
+        // The line that ends a grid table is not one of its lines: when the table is invalid
+        // and becomes a paragraph, this line is parsed only once, after the paragraph
+        TestParser.TestSpec(input, expected, new MarkdownPipelineBuilder().UseGridTables().Build());
+    }
+
     [Test]
     public void TestDefinitionListInListItemWithBlankLine()
     {

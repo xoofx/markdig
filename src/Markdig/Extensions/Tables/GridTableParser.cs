@@ -109,14 +109,17 @@ public class GridTableParser : BlockParser
     {
         var gridTable = (Table)block;
         var tableState = (GridTableState)block.GetData(typeof(GridTableState))!;
-        tableState.AddLine(ref processor.Line);
+        // Only a line of the table is stored for the paragraph of an invalid table:
+        // the line that ends the table is parsed after it
         if (processor.CurrentChar == '+')
         {
+            tableState.AddLine(ref processor.Line);
             gridTable.UpdateSpanEnd(processor.Line.End);
             return HandleNewRow(processor, tableState, gridTable);
         }
         if (processor.CurrentChar == '|')
         {
+            tableState.AddLine(ref processor.Line);
             gridTable.UpdateSpanEnd(processor.Line.End);
             return HandleContents(processor, tableState, gridTable);
         }
@@ -125,7 +128,12 @@ public class GridTableParser : BlockParser
         // and create a ParagraphBlock with the slices 
         if (!gridTable.IsValid())
         {
-            Undo(processor, tableState, gridTable);
+            var paragraph = Undo(processor, tableState, gridTable);
+            if (processor.IsBlankLine)
+            {
+                // A blank line ends the paragraph that the lines of the invalid table became
+                processor.Close(paragraph);
+            }
         }
         return BlockState.Break;
     }
@@ -361,7 +369,7 @@ public class GridTableParser : BlockParser
         return true;
     }
 
-    private static void Undo(BlockProcessor processor, GridTableState tableState, Table gridTable)
+    private static ParagraphBlock Undo(BlockProcessor processor, GridTableState tableState, Table gridTable)
     {
         var parser = processor.Parsers.FindExact<ParagraphBlockParser>();
         // Discard the grid table
@@ -373,6 +381,7 @@ public class GridTableParser : BlockParser
         };
         parent.Add(paragraphBlock);
         processor.Open(paragraphBlock);
+        return paragraphBlock;
     }
 
     /// <summary>
