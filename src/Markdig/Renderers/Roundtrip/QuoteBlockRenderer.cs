@@ -3,7 +3,6 @@
 // See the license.txt file in the project root for more information.
 
 using Markdig.Syntax;
-using Markdig.Syntax.Inlines;
 
 namespace Markdig.Renderers.Roundtrip;
 
@@ -30,37 +29,21 @@ public class QuoteBlockRenderer : RoundtripObjectRenderer<QuoteBlock>
             var wsa = quoteLine.TriviaAfter.ToString();
             indents[i] = (wsb + quoteChar + spaceAfterQuoteChar + wsa);
         }
-        bool noChildren = false;
-        if (quoteBlock.Count == 0)
-        {
-            noChildren = true;
-            // since this QuoteBlock instance has no children, indents will not be rendered. We
-            // work around this by adding empty LineBreakInlines to a ParagraphBlock.
-            // Wanted: a more elegant/better solution (although this is not *that* bad).
-            foreach (var quoteLine in quoteBlock.QuoteLines)
-            {
-                var emptyLeafBlock = new ParagraphBlock
-                {
-                    NewLine = quoteLine.NewLine
-                };
-                var newLine = new LineBreakInline
-                {
-                    NewLine = quoteLine.NewLine
-                };
-                var container = new ContainerInline();
-                container.AppendChild(newLine);
-                emptyLeafBlock.Inline = container;
-                quoteBlock.Add(emptyLeafBlock);
-            }
-        }
 
         renderer.PushIndent(indents);
-        renderer.WriteChildren(quoteBlock);
-        renderer.PopIndent();
-
-        if (!noChildren)
+        if (quoteBlock.Count == 0)
         {
-            renderer.RenderLinesAfter(quoteBlock);
+            // With no children to write the lines, each line break emits its own indent.
+            foreach (var line in quoteBlock.QuoteLines)
+            {
+                renderer.WriteLine(line.NewLine);
+            }
         }
+        else
+        {
+            renderer.WriteChildren(quoteBlock);
+        }
+        renderer.PopIndent();
+        renderer.RenderLinesAfter(quoteBlock);
     }
 }

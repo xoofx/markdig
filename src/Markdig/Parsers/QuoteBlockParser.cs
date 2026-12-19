@@ -31,70 +31,20 @@ public class QuoteBlockParser : BlockParser
             return BlockState.None;
         }
 
-        var sourcePosition = processor.Start;
-
-        // 5.1 Block quotes 
-        // A block quote marker consists of 0-3 spaces of initial indent, plus (a) the character > together with a following space, or (b) a single character > not followed by a space.
-        var quoteChar = processor.CurrentChar;
-        var column = processor.Column;
-        var c = processor.NextChar();
-        // A tab after the quote char stays in the trivia, even when the quote marker consumes all of it
-        var triviaStart = processor.Start;
-
-        var quoteBlock = new QuoteBlock(this)
+        var quote = new QuoteBlock(this)
         {
-            QuoteChar = quoteChar,
-            Column = column,
-            Span = new SourceSpan(sourcePosition, processor.Line.End),
+            QuoteChar = processor.CurrentChar,
+            Column = processor.Column,
+            Span = new SourceSpan(processor.Start, processor.Line.End),
         };
 
         if (processor.TrackTrivia)
         {
-            quoteBlock.LinesBefore = processor.TakeLinesBefore();
+            quote.LinesBefore = processor.TakeLinesBefore();
         }
 
-        bool hasSpaceAfterQuoteChar = false;
-        if (c == ' ')
-        {
-            processor.NextColumn();
-            hasSpaceAfterQuoteChar = true;
-            processor.SkipFirstUnwindSpace = true;
-            triviaStart = processor.Start;
-        }
-        else if (c == '\t')
-        {
-            processor.NextColumn();
-        }
-
-        if (processor.TrackTrivia)
-        {
-            var triviaBefore = processor.UseTrivia(sourcePosition - 1);
-            StringSlice triviaAfter = StringSlice.Empty;
-            bool wasEmptyLine = false;
-            if (processor.Line.IsEmptyOrWhitespace())
-            {
-                processor.TriviaStart = triviaStart;
-                triviaAfter = processor.UseTrivia(processor.Line.End);
-                wasEmptyLine = true;
-            }
-
-            if (!wasEmptyLine)
-            {
-                processor.TriviaStart = triviaStart;
-            }
-
-            quoteBlock.QuoteLines.Add(new QuoteBlockLine
-            {
-                TriviaBefore = triviaBefore,
-                TriviaAfter = triviaAfter,
-                QuoteChar = true,
-                HasSpaceAfterQuoteChar = hasSpaceAfterQuoteChar,
-                NewLine = processor.Line.NewLine,
-            });
-        }
-
-        processor.NewBlocks.Push(quoteBlock);
-        return BlockState.Continue;
+        processor.NewBlocks.Push(quote);
+        return ParseQuoteLine(processor, quote);
     }
 
     /// <summary>
@@ -102,12 +52,16 @@ public class QuoteBlockParser : BlockParser
     /// </summary>
     public override BlockState TryContinue(BlockProcessor processor, Block block)
     {
-        var quote = (QuoteBlock) block;
-        if (processor.IsCodeIndent)
+        var quote = (QuoteBlock)block;
+        if (processor.IsCodeIndent || processor.CurrentChar != quote.QuoteChar)
         {
-            // An indented line can still be a lazy continuation line, so record it like
-            // the other lines without a quote marker below
-            if (processor.TrackTrivia && !processor.IsBlankLine)
+            if (!processor.IsCodeIndent && processor.IsBlankLine)
+            {
+                return BlockState.BreakDiscard;
+            }
+
+            // Only a quote with content can have a lazy continuation line.
+            if (processor.TrackTrivia && quote.Count != 0 && !processor.IsBlankLine)
             {
                 quote.QuoteLines.Add(new QuoteBlockLine
                 {
@@ -118,39 +72,19 @@ public class QuoteBlockParser : BlockParser
             return BlockState.None;
         }
 
+        block.UpdateSpanEnd(processor.Line.End);
+        return ParseQuoteLine(processor, quote);
+    }
+
+    private static BlockState ParseQuoteLine(BlockProcessor processor, QuoteBlock quote)
+    {
         var sourcePosition = processor.Start;
-
-        // 5.1 Block quotes 
-        // A block quote marker consists of 0-3 spaces of initial indent, plus (a) the character > together with a following space, or (b) a single character > not followed by a space.
-        var c = processor.CurrentChar;
-        if (c != quote.QuoteChar)
-        {
-            if (processor.IsBlankLine)
-            {
-                return BlockState.BreakDiscard;
-            }
-            else
-            {
-                if (processor.TrackTrivia)
-                {
-                    quote.QuoteLines.Add(new QuoteBlockLine
-                    {
-                        QuoteChar = false,
-                        NewLine = processor.Line.NewLine,
-                    });
-                }
-                return BlockState.None;
-            }
-        }
-
-        bool hasSpaceAfterQuoteChar = false;
-        c = processor.NextChar(); // Skip quote marker char
+        var c = processor.NextChar();
         // A tab after the quote char stays in the trivia, even when the quote marker consumes all of it
         var triviaStart = processor.Start;
         if (c == ' ')
         {
             processor.NextColumn();
-            hasSpaceAfterQuoteChar = true;
             processor.SkipFirstUnwindSpace = true;
             triviaStart = processor.Start;
         }
@@ -159,33 +93,41 @@ public class QuoteBlockParser : BlockParser
             processor.NextColumn();
         }
 
-        if (processor.TrackTrivia)
+        if (!processor.TrackTrivia)
         {
-            var triviaSpaceBefore = processor.UseTrivia(sourcePosition - 1);
-            StringSlice triviaAfter = StringSlice.Empty;
-            bool wasEmptyLine = false;
-            if (processor.Line.IsEmptyOrWhitespace())
-            {
-                processor.TriviaStart = triviaStart;
-                triviaAfter = processor.UseTrivia(processor.Line.End);
-                wasEmptyLine = true;
-            }
-            quote.QuoteLines.Add(new QuoteBlockLine
-            {
-                QuoteChar = true,
-                HasSpaceAfterQuoteChar = hasSpaceAfterQuoteChar,
-                TriviaBefore = triviaSpaceBefore,
-                TriviaAfter = triviaAfter,
-                NewLine = processor.Line.NewLine,
-            });
+            return BlockState.Continue;
+        }
 
-            if (!wasEmptyLine)
+        var triviaBefore = processor.UseTrivia(sourcePosition - 1);
+        processor.TriviaStart = triviaStart;
+        // Only spaces and tabs make a blank line. Other Unicode whitespace can
+        // still be quote trivia, but must be left for the child parser to process.
+        var remaining = processor.Line;
+        bool blank = remaining.TrimStartSpaceOrTab();
+        var lines = quote.QuoteLines;
+        if (!blank && quote.Count == 0 && lines.Count != 0)
+        {
+            // The first child needs the preceding line breaks to render its quote indents.
+            // Their spaces and tabs already belong to the markers, so the slices are empty.
+            processor.LinesBefore ??= new(lines.Count);
+            foreach (var previous in lines)
             {
-                processor.TriviaStart = triviaStart;
+                var after = previous.TriviaAfter;
+                processor.LinesBefore.Add(new StringSlice(after.Text, after.End + 1, after.End, previous.NewLine));
             }
         }
 
-        block.UpdateSpanEnd(processor.Line.End);
-        return BlockState.Continue;
+        lines.Add(new QuoteBlockLine
+        {
+            TriviaBefore = triviaBefore,
+            TriviaAfter = remaining.IsEmptyOrWhitespace() ? processor.UseTrivia(processor.Line.End) : StringSlice.Empty,
+            QuoteChar = true,
+            HasSpaceAfterQuoteChar = c == ' ',
+            NewLine = processor.Line.NewLine,
+        });
+
+        // Until a child starts, QuoteLines owns the entire line. Do not also queue a
+        // blank line that could escape to a sibling when an enclosing container closes.
+        return blank && quote.Count == 0 ? BlockState.ContinueDiscard : BlockState.Continue;
     }
 }
