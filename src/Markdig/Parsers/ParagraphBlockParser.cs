@@ -188,30 +188,11 @@ public class ParagraphBlockParser : BlockParser
 
                 return BlockState.BreakDiscard;
             }
-
-            if (foundLrd)
-            {
-                KeepAsLastBlock(paragraph);
-            }
         }
 
         block.UpdateSpanEnd(state.Line.End);
 
         return BlockState.Continue;
-    }
-
-    // The first definitions of a document add their group to the document, after this paragraph when it is
-    // a child of the document. A paragraph that stays open must remain the last block: the parsers of the
-    // next lines look at the last block to know that they interrupt a paragraph.
-    private static void KeepAsLastBlock(ParagraphBlock paragraph)
-    {
-        var parent = paragraph.Parent!;
-        int last = parent.Count - 1;
-        if (last > 0 && parent[last] is LinkReferenceDefinitionGroup group && ReferenceEquals(parent[last - 1], paragraph))
-        {
-            parent.RemoveAt(last);
-            parent.Insert(last - 1, group);
-        }
     }
 
     private static char GetHeadingChar(ref StringSlice line, ref int count)
@@ -267,7 +248,7 @@ public class ParagraphBlockParser : BlockParser
 
     private static bool TryMatchLinkReferenceDefinition(ref StringLineGroup lines, BlockProcessor state, ParagraphBlock paragraph)
     {
-        LinkReferenceDefinition? lastDefinition = null;
+        bool atLeastOneFound = false;
         int insertIndex = -1;
         int lineIndex = 0;
         int charCount = lines.GetCharCount(0, lines.Count);
@@ -287,7 +268,7 @@ public class ParagraphBlockParser : BlockParser
                 linkReferenceDefinition.UrlSpan = lines.ConvertToAbsoluteSpan(linkReferenceDefinition.UrlSpan, lineIndex);
                 linkReferenceDefinition.TitleSpan = lines.ConvertToAbsoluteSpan(linkReferenceDefinition.TitleSpan, lineIndex);
                 AddSourceDefinition(state.Document, paragraph, linkReferenceDefinition, ref insertIndex);
-                lastDefinition = linkReferenceDefinition;
+                atLeastOneFound = true;
                 SkipParsedLines(ref lines, in iterator, ref lineIndex, ref charCount);
             }
             else
@@ -296,7 +277,9 @@ public class ParagraphBlockParser : BlockParser
             }
         }
 
-        return FinishDefinitions(ref lines, lineIndex, paragraph, lastDefinition);
+        RemoveParsedLines(ref lines, lineIndex);
+        UpdateStartOfRemainingParagraph(atLeastOneFound, ref lines, paragraph);
+        return atLeastOneFound;
     }
 
     // Moves past the lines that a definition took, as StringLineGroup.Iterator.Remaining does, but without copying the
@@ -340,29 +323,21 @@ public class ParagraphBlockParser : BlockParser
         }
     }
 
-    private static bool FinishDefinitions(ref StringLineGroup lines, int lineIndex, ParagraphBlock paragraph, LinkReferenceDefinition? lastDefinition)
+    // The paragraph that remains after its link reference definitions starts at its first remaining line
+    private static void UpdateStartOfRemainingParagraph(bool atLeastOneFound, ref StringLineGroup lines, ParagraphBlock paragraph)
     {
-        if (lastDefinition is null)
-        {
-            return false;
-        }
-
-        lastDefinition.IsLastInRun = true;
-        RemoveParsedLines(ref lines, lineIndex);
-        // The paragraph that remains starts at its first remaining line.
-        if (lines.Count > 0)
+        if (atLeastOneFound && lines.Count > 0)
         {
             ref var firstLine = ref lines.Lines[0];
             paragraph.Line = firstLine.Line;
             paragraph.Column = firstLine.Column;
             paragraph.Span.Start = firstLine.Slice.Start;
         }
-        return true;
     }
 
     private static bool TryMatchLinkReferenceDefinitionTrivia(ref StringLineGroup lines, BlockProcessor state, ParagraphBlock paragraph)
     {
-        LinkReferenceDefinition? lastDefinition = null;
+        bool atLeastOneFound = false;
         int lineIndex = 0;
         int charCount = lines.GetCharCount(0, lines.Count);
         int insertIndex = -1;
@@ -416,7 +391,7 @@ public class ParagraphBlockParser : BlockParser
                 }
 
                 AddSourceDefinition(state.Document, paragraph, lrd, ref insertIndex);
-                lastDefinition = lrd;
+                atLeastOneFound = true;
             }
             else
             {
@@ -424,7 +399,9 @@ public class ParagraphBlockParser : BlockParser
             }
         }
 
-        return FinishDefinitions(ref lines, lineIndex, paragraph, lastDefinition);
+        RemoveParsedLines(ref lines, lineIndex);
+        UpdateStartOfRemainingParagraph(atLeastOneFound, ref lines, paragraph);
+        return atLeastOneFound;
     }
 
 }

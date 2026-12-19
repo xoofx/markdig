@@ -38,18 +38,9 @@ spaces. The parser moves footnotes to the end of the document in the order of th
 first reference and drops footnotes without references, so normalized footnotes
 follow that order. Link reference definitions that an extension creates, such as
 those of footnotes or of headings with auto-identifiers, are not written as
-`[label]: url` lines. Parsed link reference definitions keep their position and
-container when normalized, rather than being collected at the first definition.
-With or without trivia tracking, each parsed `LinkReferenceDefinition` is a direct
-child of its source container, except inside footnotes. Definitions in footnotes
-stay at document level in source order so moving or dropping a note cannot
-change which link wins.
-
-Use `document.Descendants<LinkReferenceDefinition>()` to walk the tree and
-`document.GetLinkReferenceDefinitions(false)` for the document-wide registry.
-When the document contains parsed definitions, the registry is detached and
-extension-generated entries are available through the registry rather than
-the tree. The first definition of a duplicate label still wins.
+`[label]: url` lines. Parsed link reference definitions are written where they are
+in the [syntax tree](ast.md#link-reference-definitions), in their container:
+consecutive definitions on consecutive lines, and a blank line before the next block.
 
 Link destinations and titles are escaped so that they parse back to the same
 values. Inline links and images keep empty destinations such as `[text]()` and

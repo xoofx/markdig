@@ -734,7 +734,7 @@ asdf
     public void LinkReferenceDefinitionRunsBeforeText(bool trackTrivia)
     {
         const string input = "[a]: /a\r\n[b]:\t/b\r\n\r\n[c]: /c\r\n[a] [b] [c]";
-        const string expected = "[a]: /a\n[b]: /b\n\n[c]: /c\n\n[a] [b] [c]";
+        const string expected = "[a]: /a\n[b]: /b\n[c]: /c\n\n[a] [b] [c]";
         AssertNormalizeKeepsHtml(input, expected, new MarkdownPipelineBuilder { TrackTrivia = trackTrivia }.Build());
     }
 

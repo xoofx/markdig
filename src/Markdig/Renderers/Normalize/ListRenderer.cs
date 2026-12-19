@@ -21,10 +21,9 @@ public class ListRenderer : NormalizeObjectRenderer<ListBlock>
         renderer.EnsureLine();
         var compact = renderer.CompactParagraph;
         renderer.CompactParagraph = !listBlock.IsLoose;
-        // The block index is the index of this list only when its parent writes it with its other children.
         var parent = listBlock.Parent;
-        int blockIndex = renderer.BlockIndex;
-        bool hasSiblings = parent is not null && (uint)blockIndex < (uint)parent.Count && ReferenceEquals(parent[blockIndex], listBlock);
+        int blockIndex = renderer.GetSiblingIndex(listBlock);
+        bool hasSiblings = blockIndex >= 0;
         if (listBlock.IsOrdered)
         {
             int.TryParse(listBlock.OrderedStart, out int start);

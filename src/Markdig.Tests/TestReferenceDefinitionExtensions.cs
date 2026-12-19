@@ -100,6 +100,37 @@ public class TestReferenceDefinitionExtensions
         Assert.AreEqual("<dl>\n<dt>term</dt>\n<dd><a href=\"/a\">a</a></dd>\n</dl>\n", Markdown.ToHtml(input, pipeline));
     }
 
+    [TestCase("[a]: /a\nterm\n\n:   def", "<dl>\n<dt>term</dt>\n<dd>def</dd>\n</dl>\n")]
+    [TestCase("term\n\n[a]: /a\n\n:   def", "<dl>\n<dt>term</dt>\n<dd>def</dd>\n</dl>\n")]
+    [TestCase("[x]: /x\n\nterm\n\n[a]: /a\n\n:   def", "<dl>\n<dt>term</dt>\n<dd>def</dd>\n</dl>\n")]
+    [TestCase("t1\n:   d1\n\n[a]: /a\n\nt2\n:   d2", "<dl>\n<dt>t1</dt>\n<dd>d1</dd>\n<dt>t2</dt>\n<dd>d2</dd>\n</dl>\n")]
+    [TestCase("[x]: /x\n\nt1\n:   d1\n\n[a]: /a\n\nt2\n:   d2", "<dl>\n<dt>t1</dt>\n<dd>d1</dd>\n<dt>t2</dt>\n<dd>d2</dd>\n</dl>\n")]
+    [TestCase("t1\n:   d1\n\n[a]: /a\n\nt2\n:   d2\n\n[b]: /b\n[c]: /c\n\nt3\n:   [a] [b]",
+        "<dl>\n<dt>t1</dt>\n<dd>d1</dd>\n<dt>t2</dt>\n<dd>d2</dd>\n<dt>t3</dt>\n<dd><a href=\"/a\">a</a> <a href=\"/b\">b</a></dd>\n</dl>\n")]
+    [TestCase("# h\n\n[a]: /a\n\n:   def", "<h1>h</h1>\n<p>:   def</p>\n")]
+    public void DefinitionsDoNotSeparateTermsFromTheirDefinition(string input, string expected)
+    {
+        var pipeline = new MarkdownPipelineBuilder().UseDefinitionLists().Build();
+        Assert.AreEqual(expected, Markdown.ToHtml(input, pipeline));
+    }
+
+    [TestCase("- [a]: /a\n\n  text\n- b", "<ul>\n<li><p>text</p>\n</li>\n<li><p>b</p>\n</li>\n</ul>\n")]
+    [TestCase("- [a]: /a\n  [b]: /b\n\n  text\n\n  more", "<ul>\n<li><p>text</p>\n<p>more</p>\n</li>\n</ul>\n")]
+    public void ParagraphAfterDefinitionsIsWrittenAsTheFirstBlock(string input, string expected)
+    {
+        Assert.AreEqual(expected, Markdown.ToHtml(input));
+    }
+
+    // As in commonmark.js: a definition is a block of the item, so a blank line next to it makes the list loose
+    [TestCase("- a\n\n  [b]: /b", "<ul>\n<li><p>a</p>\n</li>\n</ul>\n")]
+    [TestCase("- [b]: /b\n\n  a", "<ul>\n<li><p>a</p>\n</li>\n</ul>\n")]
+    [TestCase("- a\n  [b]: /b", "<ul>\n<li>a\n[b]: /b</li>\n</ul>\n")]
+    [TestCase("- [b]: /b\n  a", "<ul>\n<li>a</li>\n</ul>\n")]
+    public void BlankLineNextToDefinitionMakesTheListLoose(string input, string expected)
+    {
+        Assert.AreEqual(expected, Markdown.ToHtml(input));
+    }
+
     [TestCase("[a]")]
     [TestCase("[a] [^n]")]
     public void DefinitionsInMovedOrDroppedFootnotesKeepPrecedence(string body)

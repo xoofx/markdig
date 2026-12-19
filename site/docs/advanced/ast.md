@@ -158,6 +158,22 @@ if (inline != null)
 | `CodeBlock` | An indented code block |
 | `ThematicBreakBlock` | A horizontal rule (`<hr>`) |
 | `HtmlBlock` | A raw HTML block |
+| `LinkReferenceDefinition` | A `[label]: url "title"` definition; writes nothing to HTML |
+
+### Link reference definitions
+
+Each parsed `LinkReferenceDefinition` is a child of the container where it is written
+(the document, a list item, a block quote), before the block that follows it, with or
+without trivia tracking. Definitions inside a footnote are the exception: they are
+children of the document, in source order, because the footnotes extension moves the
+footnotes and drops the ones without references.
+
+Use `document.Descendants<LinkReferenceDefinition>()` to walk the definitions in the
+tree, and `document.GetLinkReferenceDefinitions(false)` for the registry that resolves
+a label for the whole document: the first definition of a label wins. The registry is a
+`LinkReferenceDefinitionGroup` that also holds the definitions that extensions create,
+such as those of footnotes and of headings with auto-identifiers. It is a child of the
+document only when the document has no parsed definition.
 
 ## Common inline types
 

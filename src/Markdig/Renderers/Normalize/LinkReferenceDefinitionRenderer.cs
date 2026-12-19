@@ -28,9 +28,13 @@ public class LinkReferenceDefinitionRenderer : NormalizeObjectRenderer<LinkRefer
         {
             renderer.Write(' ').Write(NormalizeLinkFormatter.FormatTitle(linkDef.Title, escapeTablePipes: false));
         }
-        // Only omit the blank line directly in a tight list item. In a nested quote,
-        // for example, the next paragraph could otherwise become the definition's title.
-        bool tightItem = renderer.CompactParagraph && linkDef.Parent is ListItemBlock;
-        renderer.FinishBlock(linkDef.IsLastInRun && !tightItem);
+        // Consecutive definitions stay on consecutive lines. A blank line separates the last one from
+        // the next block, which could otherwise become its title, except directly in a tight list
+        // item: a blank line there would make the list loose.
+        var parent = linkDef.Parent;
+        int index = renderer.GetSiblingIndex(linkDef);
+        bool beforeDefinition = index >= 0 && index + 1 < parent!.Count && parent[index + 1] is LinkReferenceDefinition;
+        bool tightItem = renderer.CompactParagraph && parent is ListItemBlock;
+        renderer.FinishBlock(!beforeDefinition && !tightItem);
     }
 }
