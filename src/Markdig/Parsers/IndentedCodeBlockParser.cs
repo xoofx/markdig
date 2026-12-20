@@ -76,17 +76,18 @@ public class IndentedCodeBlockParser : BlockParser
                 {
                     var codeBlock = (CodeBlock)block;
                     // add trailing blank lines to blank lines stack of processor
+                    int insertAt = processor.LinesBefore?.Count ?? 0;
                     for (int i = codeBlock.Lines.Count - 1; i >= 0; i--)
                     {
                         var line = codeBlock.Lines.Lines[i];
-                        if (line.Slice.IsEmpty)
+                        if (line.Slice.IsEmptyOrWhitespace())
                         {
                             codeBlock.Lines.RemoveAt(i);
 
                             if (processor.TrackTrivia)
                             {
                                 processor.LinesBefore ??= new List<StringSlice>();
-                                processor.LinesBefore.Add(line.Slice);
+                                processor.LinesBefore.Insert(insertAt, GetBlankLine(codeBlock, i, line));
                             }
                         }
                         else
@@ -136,22 +137,20 @@ public class IndentedCodeBlockParser : BlockParser
         }
 
         // Remove any trailing blankline
+        int insertAt = block.LinesAfter?.Count ?? 0;
         for (int i = codeBlock.Lines.Count - 1; i >= 0; i--)
         {
             var line = codeBlock.Lines.Lines[i];
-            if (line.Slice.IsEmpty)
+            if (line.Slice.IsEmptyOrWhitespace())
             {
                 codeBlock.Lines.RemoveAt(i);
 
                 // if there are newlines after an indented codeblock, we must transform them
-                // into empty lines after the block. as whitespace is stripped from the Line
-                // we get that back from the beforeWhitespace on the CodeBlockLine.
+                // into empty lines after the block.
                 if (processor.TrackTrivia)
                 {
-                    var quoteLine = codeBlock.CodeBlockLines[i];
-                    var emptyLine = new StringSlice(line.Slice.Text, quoteLine.TriviaBefore.Start, line.Slice.End, line.NewLine);
                     block.LinesAfter ??= new List<StringSlice>();
-                    block.LinesAfter.Add(emptyLine);
+                    block.LinesAfter.Insert(insertAt, GetBlankLine(codeBlock, i, line));
                 }
             }
             else
@@ -160,5 +159,12 @@ public class IndentedCodeBlockParser : BlockParser
             }
         }
         return true;
+    }
+
+    // The indent is stripped from the line, get it back from the trivia of the CodeBlockLine.
+    private static StringSlice GetBlankLine(CodeBlock codeBlock, int index, StringLine line)
+    {
+        var codeBlockLine = codeBlock.CodeBlockLines[index];
+        return new StringSlice(line.Slice.Text, codeBlockLine.TriviaBefore.Start, line.Slice.End, line.NewLine);
     }
 }
