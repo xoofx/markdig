@@ -768,6 +768,19 @@ Continued 3a</p>
         TestParser.TestSpec(markdown, expected);
     }
 
+    // Trailing lines with only spaces or tabs left after the indent are blank lines and are not part of the code.
+    [TestCase("    a\n      \nb", "<pre><code>a\n</code></pre>\n<p>b</p>\n")]
+    [TestCase("    a\n      ", "<pre><code>a\n</code></pre>\n")]
+    [TestCase("    a\n\t \n\t\nb", "<pre><code>a\n</code></pre>\n<p>b</p>\n")]
+    [TestCase("    a\r\n      \r\n", "<pre><code>a\n</code></pre>\n")]
+    [TestCase(">     a\n>       \n> b", "<blockquote>\n<pre><code>a\n</code></pre>\n<p>b</p>\n</blockquote>\n")]
+    [TestCase("    a\n      \n    b", "<pre><code>a\n  \nb\n</code></pre>\n")]
+    public void TestIndentedCodeTrailingWhitespaceLines(string markdown, string expected)
+    {
+        TestParser.TestSpec(markdown, expected);
+        TestRoundtrip.RoundTrip(markdown);
+    }
+
     [TestCase(" ~~~\n \tfoo\n\tbar\n ~~~", "<pre><code>\tfoo\n   bar\n</code></pre>\n")]
     [TestCase("> ~~~\n> \tfoo\n>\tbar\n> ~~~", "<blockquote>\n<pre><code>\tfoo\n  bar\n</code></pre>\n</blockquote>\n")]
     [TestCase("> <pre>\n> \tfoo\n>\tbar\n> </pre>", "<blockquote>\n<pre>\n\tfoo\n  bar\n</pre>\n</blockquote>\n")]
