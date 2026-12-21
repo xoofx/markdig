@@ -48,7 +48,17 @@ This has a :custom-span[styled word]{.highlight} in it.
 
 ## Nesting
 
-Containers can be nested using more colons:
+A closing fence closes the innermost open container, so containers can nest even when they use the same number of colons:
+
+```markdown
+::: outer
+::: inner
+Nested content.
+:::
+:::
+```
+
+Using more colons on the outer container is also valid:
 
 ```markdown
 :::: outer

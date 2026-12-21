@@ -26,6 +26,26 @@ This is a regular div
 </div>
 ````````````````````````````````
 
+Custom containers can be nested. A closing fence closes the innermost open container, so containers opened with the same number of `:` characters can still nest:
+
+```````````````````````````````` example
+:::section-columns
+:::section-column
+column 1
+:::
+:::section-column
+column 2
+:::
+:::
+.
+<div class="section-columns">
+<div class="section-column"><p>column 1</p>
+</div>
+<div class="section-column"><p>column 2</p>
+</div>
+</div>
+````````````````````````````````
+
 Like for fenced code block, you can use more than 3 `:` characters as long as the closing has the same number of characters:
 
 
