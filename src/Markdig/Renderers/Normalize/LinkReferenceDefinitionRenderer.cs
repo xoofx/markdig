@@ -18,7 +18,7 @@ public class LinkReferenceDefinitionRenderer : NormalizeObjectRenderer<LinkRefer
     {
         renderer.EnsureLine();
         renderer.Write('[');            
-        renderer.Write(linkDef.Label);
+        renderer.Write(NormalizeLinkFormatter.FormatLabel(linkDef.Label));
         renderer.Write("]: ");
 
         // A definition requires a destination, so an empty one is written as <>

@@ -1615,6 +1615,7 @@ public static class LinkHelper
         bool hasEscape = false;
         bool previousWhitespace = true;
         bool hasNonWhiteSpace = false;
+        bool endsWithBackslashAndSpace = false;
         while (true)
         {
             c = lines.NextChar();
@@ -1623,14 +1624,7 @@ public static class LinkHelper
                 break;
             }
 
-            if (hasEscape)
-            {
-                if (c != '[' && c != ']' && c != '\\')
-                {
-                    break;
-                }
-            }
-            else
+            if (!hasEscape)
             {
                 if (c == '[')
                 {
@@ -1642,8 +1636,9 @@ public static class LinkHelper
                     lines.SkipChar(); // Skip ]
                     if (allowEmpty || hasNonWhiteSpace)
                     {
-                        // Remove trailing spaces
-                        for (int i = buffer.Length - 1; i >= 0; i--)
+                        // Remove trailing spaces, except after a lone backslash: it would escape the closing bracket
+                        // when the label is written back
+                        for (int i = buffer.Length - 1; i >= 0 && !endsWithBackslashAndSpace; i--)
                         {
                             if (!buffer[i].IsWhitespace())
                             {
@@ -1686,10 +1681,16 @@ public static class LinkHelper
             }
             else
             {
-                hasEscape = false;
+                // Labels are compared as written: only the backslash of an escaped bracket is removed
+                if (hasEscape && c != '[' && c != ']')
+                {
+                    buffer.Append('\\');
+                    hasNonWhiteSpace = true;
+                }
 
                 if (!previousWhitespace || !isWhitespace)
                 {
+                    endsWithBackslashAndSpace = hasEscape && isWhitespace;
                     if (startLabel < 0)
                     {
                         startLabel = lines.Start;
@@ -1701,6 +1702,7 @@ public static class LinkHelper
                         hasNonWhiteSpace = true;
                     }
                 }
+                hasEscape = false;
             }
             previousWhitespace = isWhitespace;
         }
@@ -1733,6 +1735,7 @@ public static class LinkHelper
         bool hasEscape = false;
         bool previousWhitespace = true;
         bool hasNonWhiteSpace = false;
+        bool endsWithBackslashAndSpace = false;
         while (true)
         {
             c = lines.NextChar();
@@ -1741,14 +1744,7 @@ public static class LinkHelper
                 break;
             }
 
-            if (hasEscape)
-            {
-                if (c != '[' && c != ']' && c != '\\')
-                {
-                    break;
-                }
-            }
-            else
+            if (!hasEscape)
             {
                 if (c == '[')
                 {
@@ -1760,8 +1756,9 @@ public static class LinkHelper
                     lines.SkipChar(); // Skip ]
                     if (allowEmpty || hasNonWhiteSpace)
                     {
-                        // Remove trailing spaces
-                        for (int i = buffer.Length - 1; i >= 0; i--)
+                        // Remove trailing spaces, except after a lone backslash: it would escape the closing bracket
+                        // when the label is written back
+                        for (int i = buffer.Length - 1; i >= 0 && !endsWithBackslashAndSpace; i--)
                         {
                             if (!buffer[i].IsWhitespace())
                             {
@@ -1800,10 +1797,16 @@ public static class LinkHelper
             }
             else
             {
-                hasEscape = false;
+                // Labels are compared as written: only the backslash of an escaped bracket is removed
+                if (hasEscape && c != '[' && c != ']')
+                {
+                    buffer.Append('\\');
+                    hasNonWhiteSpace = true;
+                }
 
                 if (!previousWhitespace || !isWhitespace)
                 {
+                    endsWithBackslashAndSpace = hasEscape && isWhitespace;
                     if (startLabel < 0)
                     {
                         startLabel = lines.Start;
@@ -1823,6 +1826,7 @@ public static class LinkHelper
                         hasNonWhiteSpace = true;
                     }
                 }
+                hasEscape = false;
             }
             previousWhitespace = isWhitespace;
         }

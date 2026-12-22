@@ -244,6 +244,7 @@ public class TestNormalize
         "A[^a] B[^b] A again[^a]\n\n[^a]: First\n    \n    ```\n    code\n    ```\n\n[^b]: Second\n    \n    with more")]
     [TestCase("Text[^1]\n\n[^1]: - item", "Text[^1]\n\n[^1]: \n    - item")]
     [TestCase("[foo]: /url\n\nSee [foo] and[^1].\n\n[^1]: Note", "[foo]: /url\n\nSee [foo] and[^1].\n\n[^1]: Note")]
+    [TestCase("Text[^a\\[\\_]\n\n[^a\\[\\_]: Note", "Text[^a\\[\\_]\n\n[^a\\[\\_]: Note")]
     public void Footnotes(string input, string expected)
     {
         AssertNormalizeKeepsHtml(input, expected, new MarkdownPipelineBuilder().UseFootnotes().Build());
@@ -695,6 +696,17 @@ asdf
     [TestCase("[a*b*][r]\n\n[r]: <>", "[a*b*][r]\n\n[r]: <>")]
     [TestCase("[r][]\n\n[r]: <p q> \"t\\\\\"", "[r][]\n\n[r]: <p q> \"t\\\\\"")]
     public void LinkDestinationAndTitleParseBack(string markdown, string expected)
+    {
+        AssertNormalizeNoTrim(markdown, expected);
+        AssertLinksParseBack(markdown);
+    }
+
+    // Labels are matched as written, so they keep their escapes
+    [TestCase("[x][C\\#]\n\n[C\\#]: /u", "[x][C\\#]\n\n[C\\#]: /u")]
+    [TestCase("[x][a\\\\]\n\n[a\\\\]: /u", "[x][a\\\\]\n\n[a\\\\]: /u")]
+    [TestCase("[x][a\\[\\]\\*]\n\n[a\\[\\]\\*]: /u", "[x][a\\[\\]\\*]\n\n[a\\[\\]\\*]: /u")]
+    [TestCase("[x][a\\ ]\n\n[a\\  ]: /u", "[x][a\\ ]\n\n[a\\ ]: /u")]
+    public void LinkLabelParsesBack(string markdown, string expected)
     {
         AssertNormalizeNoTrim(markdown, expected);
         AssertLinksParseBack(markdown);

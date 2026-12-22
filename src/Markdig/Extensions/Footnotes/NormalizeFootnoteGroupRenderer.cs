@@ -43,7 +43,7 @@ public class NormalizeFootnoteGroupRenderer : NormalizeObjectRenderer<FootnoteGr
 
     private static void WriteFootnote(NormalizeRenderer renderer, Footnote footnote)
     {
-        renderer.Write('[').Write(footnote.Label).Write("]:");
+        renderer.Write('[').Write(NormalizeLinkFormatter.FormatLabel(footnote.Label)).Write("]:");
 
         // The parser adds a paragraph for the back links if the footnote does not end with one
         int lastIndex = -1;

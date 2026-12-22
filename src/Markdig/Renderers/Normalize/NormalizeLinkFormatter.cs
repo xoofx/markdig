@@ -92,6 +92,12 @@ internal static class NormalizeLinkFormatter
     }
 
     /// <summary>
+    /// Formats the label of a link, a definition or a footnote. A label keeps its escapes when parsed, except
+    /// for the backslash of an escaped bracket.
+    /// </summary>
+    public static string? FormatLabel(string? label) => label?.Replace("[", "\\[").Replace("]", "\\]");
+
+    /// <summary>
     /// Formats a link title enclosed in double quotes.
     /// </summary>
     public static string FormatTitle(string title, bool escapeTablePipes)

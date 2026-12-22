@@ -29,6 +29,7 @@ See [Getting Started](#getting-started).
 ```
 
 With the default `AutoLink` option, `[Getting Started]` also links to the heading.
+A label is compared with the heading as written: `[C\#]` links to `# C\#`, but `[C#]` does not.
 These implicit heading references do not resolve inside another still-open link or
 image bracket. For example, `[Read [Getting Started]](/guide)` links the entire
 label `Read [Getting Started]` to `/guide`. Explicit reference definitions such as

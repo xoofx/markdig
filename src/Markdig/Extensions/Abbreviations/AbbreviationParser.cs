@@ -54,6 +54,12 @@ public class AbbreviationParser : BlockParser
         }
         slice.SkipChar();
 
+        // The label is compared with the text of the document, where the escapes are already removed
+        if (label.IndexOf('\\') >= 0)
+        {
+            label = HtmlHelper.Unescape(label);
+        }
+
         slice.Trim();
 
         var abbr = new Abbreviation(this)

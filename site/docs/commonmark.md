@@ -88,6 +88,8 @@ Renders as:
 [ref]: https://example.com "Optional Title"
 ```
 
+Labels are compared as written, ignoring case. `[C\#]` refers to `[C\#]: /url`, but not to `[C#]: /url`.
+
 ### Autolinks
 
 Angle brackets around a URL or email:
