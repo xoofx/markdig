@@ -179,6 +179,9 @@ public class ListBlockParser : BlockParser
 
         if (state.Indent >= columnWidth)
         {
+            // The item is not empty, so a blank line doesn't end it anymore
+            listItem.ColumnWidth = columnWidth;
+
             if (state.Indent > columnWidth)
             {
                 state.GoToColumn(state.ColumnBeforeIndent + columnWidth);
