@@ -22,14 +22,15 @@ internal sealed class GridTableState(int start, bool expectRow)
 
     public int StartRowGroup { get; set; }
 
-    public void AddLine(ref StringSlice line)
+    public void AddLine(BlockProcessor processor)
     {
         if (Lines.Lines is null)
         {
             Lines = new StringLineGroup(4);
         }
 
-        Lines.Add(line);
+        var line = new StringLine(ref processor.Line, processor.LineIndex, processor.Column, processor.CurrentLineStartPosition, processor.Line.NewLine);
+        Lines.Add(ref line);
     }
 
     public void AddColumn(int start, int end, TableColumnAlign? align)
