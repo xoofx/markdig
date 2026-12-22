@@ -6,6 +6,7 @@ namespace Markdig.Tests.RoundtripSpecs;
 public class TestLinkReferenceDefinition
 {
     [TestCase(@"[a]: /r")]
+    [TestCase("[x][a\\ ]\n\n[a\\ ]: /r")]
     [TestCase(@" [a]: /r")]
     [TestCase(@"  [a]: /r")]
     [TestCase(@"   [a]: /r")]

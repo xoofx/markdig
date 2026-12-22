@@ -46,7 +46,8 @@ public class LinkInlineRenderer : NormalizeObjectRenderer<LinkInline>
             else
             {
                 // full link
-                renderer.Write('[').Write(renderer.EscapeTablePipes ? link.Label.Replace("|", "\\|") : link.Label).Write(']');
+                var label = NormalizeLinkFormatter.FormatLabel(link.Label)!;
+                renderer.Write('[').Write(renderer.EscapeTablePipes ? label.Replace("|", "\\|") : label).Write(']');
             }
         }
         else if (link.Url is { } url)

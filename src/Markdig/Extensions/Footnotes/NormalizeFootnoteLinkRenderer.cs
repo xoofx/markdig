@@ -22,6 +22,6 @@ public class NormalizeFootnoteLinkRenderer : NormalizeObjectRenderer<FootnoteLin
             return;
         }
 
-        renderer.Write('[').Write(obj.Footnote.Label).Write(']');
+        renderer.Write('[').Write(NormalizeLinkFormatter.FormatLabel(obj.Footnote.Label)).Write(']');
     }
 }

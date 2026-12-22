@@ -261,15 +261,72 @@ public class TestLinkHelper
         Assert.AreEqual(@"]", label);
     }
 
+    // Only the backslash of an escaped bracket is removed, so different labels stay different
+    [TestCase(@"[\x]", @"\x", 1, 2)]
+    [TestCase(@"[C\#]", @"C\#", 1, 3)]
+    [TestCase(@"[a\\]", @"a\\", 1, 3)]
+    [TestCase(@"[a\\\]b]", @"a\\]b", 1, 6)]
+    [TestCase(@"[a\  b]", @"a\ b", 1, 5)]
+    [TestCase(@"[\ ]", @"\ ", 1, 2)]
+    [TestCase(@"[a\   ]", @"a\ ", 1, 3)]
+    [TestCase(@"[a\\ ]", @"a\\", 1, 3)]
+    public void TestLabelKeepsBackslashes(string text, string expectedLabel, int start, int end)
+    {
+        Assert.True(LinkHelper.TryParseLabel(new StringSlice(text), out string label, out SourceSpan labelSpan));
+        Assert.AreEqual(expectedLabel, label);
+        Assert.AreEqual(new SourceSpan(start, end), labelSpan);
+
+        var slice = new StringSlice(text);
+        Assert.True(LinkHelper.TryParseLabelTrivia(ref slice, out label, out labelSpan));
+        Assert.AreEqual(expectedLabel, label);
+        Assert.AreEqual(new SourceSpan(start, end), labelSpan);
+    }
+
+    // Same links as cmark: any backslash escape is allowed in a label
+    [TestCase(@"[C\#]", @"C\#", "<p><a href=\"/url\">C#</a></p>")]
+    [TestCase(@"[my\_func][]", @"my\_func", "<p><a href=\"/url\">my_func</a></p>")]
+    [TestCase(@"[docs][my\_func]", @"my\_func", "<p><a href=\"/url\">docs</a></p>")]
+    [TestCase(@"![x][a\*b]", @"a\*b", "<p><img src=\"/url\" alt=\"x\" /></p>")]
+    [TestCase(@"[a\b]", @"a\b", "<p><a href=\"/url\">a\\b</a></p>")]
+    [TestCase(@"[a\]b]", @"a\]b", "<p><a href=\"/url\">a]b</a></p>")]
+    [TestCase(@"[x][a\[b]", @"a\[b", "<p><a href=\"/url\">x</a></p>")]
+    [TestCase(@"[a\\]", @"a\\", "<p><a href=\"/url\">a\\</a></p>")]
+    // Labels are compared as written, not by the text they render
+    [TestCase(@"[x][C#]", @"C\#", null)]
+    [TestCase(@"[x][C\#]", "C#", null)]
+    [TestCase(@"[x][a\b]", @"a\\b", null)]
+    [TestCase(@"[x][a\\b]", @"a\b", null)]
+    public void TestReferenceLinkWithBackslashInLabel(string link, string label, string expected)
+    {
+        var markdown = $"{link}\n\n[{label}]: /url";
+        foreach (var trackTrivia in new[] { false, true })
+        {
+            var builder = new MarkdownPipelineBuilder();
+            if (trackTrivia)
+            {
+                builder.EnableTrackTrivia();
+            }
+
+            var html = Markdown.ToHtml(markdown, builder.Build()).TrimEnd('\n');
+            if (expected is null)
+            {
+                Assert.That(html, Does.Not.Contain("<a "));
+            }
+            else
+            {
+                Assert.AreEqual(expected, html);
+            }
+        }
+    }
+
     [Test]
     public void TestLabelInvalids()
     {
         Assert.False(LinkHelper.TryParseLabel(new StringSlice(@"a"), out string label));
         Assert.False(LinkHelper.TryParseLabel(new StringSlice(@"["), out label));
-        Assert.False(LinkHelper.TryParseLabel(new StringSlice(@"[\x]"), out label));
         Assert.False(LinkHelper.TryParseLabel(new StringSlice(@"[[]"), out label));
         Assert.False(LinkHelper.TryParseLabel(new StringSlice(@"[     ]"), out label));
-        Assert.False(LinkHelper.TryParseLabel(new StringSlice(@"[  \t \n  ]"), out label));
+        Assert.False(LinkHelper.TryParseLabel(new StringSlice("[  \t \n  ]"), out label));
     }
 
     [Test]

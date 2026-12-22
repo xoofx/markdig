@@ -72,6 +72,18 @@ public class TestPlainText
         Assert.That(Markdown.ToPlainText(markdownText, pipeline), Is.EqualTo(expected));
     }
 
+    // An abbreviation is found in the text of the document, where the escapes of its label are gone
+    [TestCase(@"*[C\#]: x", "C# here", "<p><abbr title=\"x\">C#</abbr> here</p>\n")]
+    [TestCase(@"*[a\b]: x", @"a\b here", "<p><abbr title=\"x\">a\\b</abbr> here</p>\n")]
+    [TestCase(@"*[a\\b]: x", @"a\b here", "<p><abbr title=\"x\">a\\b</abbr> here</p>\n")]
+    [TestCase("*[&copy;]: x", "\u00A9 here", "<p>\u00A9 here</p>\n")]
+    public void TestAbbreviationLabelWithBackslash(string definition, string text, string expected)
+    {
+        var pipeline = new MarkdownPipelineBuilder().UseAbbreviations().Build();
+
+        Assert.AreEqual(expected, Markdown.ToHtml($"{definition}\n\n{text}", pipeline));
+    }
+
     // The label of an abbreviation is text of the document, so it is escaped like any literal
     [Test]
     public void TestAbbreviationLabelIsEscapedInHtml()
