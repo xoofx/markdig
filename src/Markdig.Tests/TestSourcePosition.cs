@@ -856,6 +856,21 @@ paragraph    ( 5, 3) 24-24
 literal      ( 5, 3) 24-24", "gridtables");
     }
 
+    [TestCase("```", null)]
+    [TestCase("``` csharp", null)]
+    [TestCase("~~~\na\nbc", null)]
+    [TestCase("~~~\r\na\r\n", null)]
+    [TestCase("> ```\n> a", null)]
+    [TestCase("$$\nx+y", "mathematics")]
+    public void TestUnclosedFencedBlock(string text, string extensions)
+    {
+        var pipeline = new MarkdownPipelineBuilder().UsePreciseSourceLocation().Configure(extensions).Build();
+        var block = Markdown.Parse(text, pipeline).Descendants<FencedCodeBlock>().Single();
+
+        var expected = text.TrimEnd('\r', '\n');
+        Assert.AreEqual(expected.Length - 1, block.Span.End);
+    }
+
     [Test]
     public void TestIndentedCode()
     {
