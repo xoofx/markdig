@@ -38,6 +38,8 @@ public class MiscTests
     [TestCase("[bar][fo[ ]o ][][]")]
     [TestCase("[a]b[c[d[e]f]g]h")]
     [TestCase("a[b[c[d]e]f[g]h]i foo [j]k[l[m]n]o")]
+    [TestCase("[foo][bar] baz")]
+    [TestCase("foo [bar][baz] [bim][bam] bom")]
     [TestCase("a[b[c[d]e]f[g]h]i[] [][foo][bar][] foo [j]k[l[m]n]o")]
     [TestCase("a[b[c[d]e]f[g]h]i foo [j]k[l[m]n]o[][]")]
     public void LinkTextMayContainBalancedBrackets(string linkText)
@@ -61,6 +63,14 @@ public class MiscTests
             string actual = Markdown.ToHtml(markdown);
             Assert.AreNotEqual(expected, actual);
         }
+    }
+
+    [TestCase("[foo][bar] baz](/url)", "<p>[foo][bar] baz](/url)</p>")]
+    [TestCase("![foo][bar] baz](/url)", "<p>![foo][bar] baz](/url)</p>")]
+    [TestCase("[foo][bar] baz][def]\n\n[def]: /url", "<p>[foo][bar] baz]<a href=\"/url\">def</a></p>")]
+    public void UndefinedFullReferenceDoesNotStartAnotherLink(string markdown, string expected)
+    {
+        TestParser.TestSpec(markdown, expected);
     }
 
     [Theory]
