@@ -371,14 +371,9 @@ public class LinkInlineParser : InlineParser
                 }
                 return true;
             }
-            else if (text.CurrentChar != ']' && text.CurrentChar != '[')
-            {
-                return false;
-            }
         }
 
-        // We have a nested [ ]
-        // firstParent.Remove();
+        // The brackets don't form a link, so the opening [ can't match a later ]
         // The opening [ will be transformed to a literal followed by all the children of the [
 
         var literal = new LiteralInline()
