@@ -22,11 +22,12 @@ public class LinkReferenceDefinitionRenderer : NormalizeObjectRenderer<LinkRefer
         renderer.Write("]: ");
 
         // A definition requires a destination, so an empty one is written as <>
-        renderer.Write(NormalizeLinkFormatter.FormatDestination(linkDef.Url ?? string.Empty, emptyWithAngleBrackets: true, escapeTablePipes: false));
+        // Its url and title keep their entities until a link uses them, so the & of an entity is not escaped again
+        renderer.Write(NormalizeLinkFormatter.FormatDestination(linkDef.Url ?? string.Empty, emptyWithAngleBrackets: true, escapeTablePipes: false, escapeEntities: false));
 
         if (linkDef.Title != null)
         {
-            renderer.Write(' ').Write(NormalizeLinkFormatter.FormatTitle(linkDef.Title, escapeTablePipes: false));
+            renderer.Write(' ').Write(NormalizeLinkFormatter.FormatTitle(linkDef.Title, escapeTablePipes: false, escapeEntities: false));
         }
         // Consecutive definitions stay on consecutive lines. A blank line separates the last one from
         // the next block, which could otherwise become its title, except directly in a tight list
