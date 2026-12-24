@@ -633,8 +633,13 @@ public class BlockProcessor
                     }
                     else
                     {
-                        // attach multiple lines after to the root most parent ContainerBlock
-                        var rootMostContainerBlock = Block.FindRootMostContainerParent(block);
+                        // attach multiple lines after to the root most parent ContainerBlock that is
+                        // closed too: a block that stays open can still get content after these lines
+                        var rootMostContainerBlock = block;
+                        for (int j = i - 1; j >= 1 && (force || !OpenedBlocks[j].Block.IsOpen); j--)
+                        {
+                            rootMostContainerBlock = OpenedBlocks[j].Block;
+                        }
                         rootMostContainerBlock.LinesAfter ??= new List<StringSlice>();
                         var linesBefore = TakeLinesBefore();
                         if (linesBefore != null)
