@@ -6,6 +6,7 @@ using Markdig.Helpers;
 using Markdig.Parsers;
 using Markdig.Renderers.Html;
 using Markdig.Syntax;
+using Markdig.Syntax.Inlines;
 
 namespace Markdig.Extensions.TaskLists;
 
@@ -42,8 +43,13 @@ public class TaskListInlineParser : InlineParser
         // A tasklist is either
         // [ ]
         // or [x] or [X]
+        // at the start of the first paragraph of a list item, followed by a white space
 
-        if (!(processor.Block!.Parent is ListItemBlock listItemBlock))
+        var block = processor.Block!;
+        if (block.Parent is not ListItemBlock listItemBlock ||
+            listItemBlock[0] != block ||
+            block is not (ParagraphBlock or HeadingBlock { IsSetext: true }) ||
+            !IsAtStart(processor.Root!))
         {
             return false;
         }
@@ -59,7 +65,19 @@ public class TaskListInlineParser : InlineParser
             return false;
         }
         // Skip last ]
-        slice.SkipChar();
+        var next = slice.NextChar();
+        if (slice.IsEmpty)
+        {
+            // The white space after an empty task is already trimmed, so only a link can be told apart
+            if (!c.IsSpace() && processor.Document.ContainsLinkReferenceDefinition("x"))
+            {
+                return false;
+            }
+        }
+        else if (!next.IsWhitespace())
+        {
+            return false;
+        }
 
         // Create the TaskList
         var taskItem = new TaskList()
@@ -86,4 +104,9 @@ public class TaskListInlineParser : InlineParser
 
         return true;
     }
+
+    // When tracking trivia, the white space after the list marker is a literal of the paragraph
+    private static bool IsAtStart(ContainerInline root) =>
+        root.FirstChild is null ||
+        (root.FirstChild is LiteralInline { NextSibling: null } literal && literal.Content.IsEmptyOrWhitespace());
 }

@@ -86,6 +86,17 @@ public sealed class TestExtensionSpanCoverage
     }
 
     [Test]
+    public void TaskListIsRecognizedWhenTrackingTrivia()
+    {
+        var pipeline = new MarkdownPipelineBuilder().EnableTrackTrivia().UseTaskLists().Build();
+
+        // The white space after the list marker is part of the paragraph
+        var document = Markdown.Parse("- [x] a\n-  [ ] b\n- c [x] d\n- [x](u)\n- # [x] e", pipeline);
+
+        Assert.That(document.Descendants<TaskList>().Select(task => task.Checked), Is.EqualTo(new[] { true, false }));
+    }
+
+    [Test]
     public void AlertBlockSpanCoversSourceQuote()
     {
         var pipeline = new MarkdownPipelineBuilder
