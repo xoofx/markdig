@@ -694,6 +694,11 @@ asdf
     [TestCase("[a](/wiki/Foo_(bar))", "[a](/wiki/Foo_(bar))")]
     [TestCase("[a*b*][r]\n\n[r]: <>", "[a*b*][r]\n\n[r]: <>")]
     [TestCase("[r][]\n\n[r]: <p q> \"t\\\\\"", "[r][]\n\n[r]: <p q> \"t\\\\\"")]
+    [TestCase("[r]\n\n[r]: /u?b=1&amp;c=2 \"Q&amp;A\"", "[r]\n\n[r]: /u?b=1&amp;c=2 \"Q&amp;A\"")]
+    [TestCase("[r]\n\n[r]: /f&ouml; \"f&#246;\"", "[r]\n\n[r]: /f&ouml; \"f&#246;\"")]
+    [TestCase("[r]\n\n[r]: /p&#10;q \"&quot;\"", "[r]\n\n[r]: /p&#10;q \"&quot;\"")]
+    [TestCase("[r]\n\n[r]: /u\\\\&amp;copy; \"\\\"&amp;copy;\"", "[r]\n\n[r]: /u\\\\&amp;copy; \"\\\"&amp;copy;\"")]
+    [TestCase("[r]\n\n[r]: /u?b=1&c=2 \"Q&A\"", "[r]\n\n[r]: /u?b=1&c=2 \"Q&A\"")]
     public void LinkDestinationAndTitleParseBack(string markdown, string expected)
     {
         AssertNormalizeNoTrim(markdown, expected);
