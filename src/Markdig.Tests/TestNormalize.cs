@@ -891,6 +891,16 @@ This is a last line";
         AssertNormalizeNoTrim("Hello from mailto:hello@example.com", "Hello from mailto:hello@example.com", new NormalizeOptions() { ExpandAutoLinks = false, });
     }
 
+    [TestCase("Let $x=1$ hold, **$a_b$** and [$c$](/url).")]
+    [TestCase("# The $n$ term")]
+    [TestCase("$$x^2$$ and $a \\$ b$")]
+    [TestCase("$*a*$ is not emphasis")]
+    [TestCase("| $a$ | b |\n| --- | --- |\n| 1 | $$c$$ |")]
+    public void InlineMath(string markdown)
+    {
+        AssertNormalizeKeepsHtml(markdown, markdown, new MarkdownPipelineBuilder().UsePipeTables().UseMathematics().Build());
+    }
+
     [Test]
     public void PipeTables()
     {

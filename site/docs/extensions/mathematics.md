@@ -56,6 +56,7 @@ This HTML is designed to be consumed by math rendering libraries such as [KaTeX]
 - Inline math (`$...$`) must not have a space immediately after the opening `$` or before the closing `$`.
 - Block math (`$$...$$`) uses `$$` on separate lines.
 - A single `$` surrounded by spaces is treated as a literal dollar sign, not math.
+- `Markdown.Normalize` writes inline math back with its `$` or `$$` delimiters. Spaces right inside the delimiters are removed.
 
 ## Integrating with KaTeX or MathJax
 
