@@ -22,7 +22,9 @@ public class LineBreakInlineRenderer : HtmlObjectRenderer<LineBreakInline>
     /// </summary>
     protected override void Write(HtmlRenderer renderer, LineBreakInline obj)
     {
-        if (renderer.IsLastInContainer) return;
+        // A line break at the end of a block has no effect, but one at the end of a nested inline
+        // (e.g. a link) still separates it from the text after
+        if (renderer.IsLastInContainer && obj.Parent is not { ParentBlock: null }) return;
 
         if (renderer.EnableHtmlForInline)
         {
