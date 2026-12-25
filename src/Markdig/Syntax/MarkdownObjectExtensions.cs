@@ -4,6 +4,7 @@
 
 using System.Diagnostics;
 
+using Markdig.Helpers;
 using Markdig.Syntax.Inlines;
 
 namespace Markdig.Syntax;
@@ -125,6 +126,24 @@ public static class MarkdownObjectExtensions
         {
             return Array.Empty<T>();
         }
+    }
+
+    /// <summary>
+    /// Completes the elements that are still open at the end of the specified container, such as <c>**bold</c>,
+    /// <c>`code</c> or <c>[text](http://</c>. This is useful to display a document while its text is still being received.
+    /// </summary>
+    /// <param name="container">The container to complete, usually a <see cref="MarkdownDocument"/>.</param>
+    /// <exception cref="ArgumentNullException">If <paramref name="container"/> is null.</exception>
+    /// <remarks>
+    /// Only the last block is changed: code spans and emphasis (<c>*</c>, <c>_</c> and <c>~~</c>) are closed, a link is replaced by
+    /// its text, and an image or a marker without text is removed. An unmatched <c>[</c> is also removed if it can be the
+    /// start of a link. The source positions of the new elements are not set.
+    /// </remarks>
+    public static void CompleteOpenElements(this ContainerBlock container)
+    {
+        if (container is null) ThrowHelper.ArgumentNullException(nameof(container));
+
+        OpenElements.Complete(container);
     }
 
     private static IEnumerable<T> BlockDescendantsInternal<T>(ContainerBlock block) where T : MarkdownObject
