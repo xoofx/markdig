@@ -13,6 +13,13 @@ namespace Markdig.Extensions.CustomContainers;
 /// <seealso cref="HtmlObjectRenderer{CustomContainer}" />
 public class HtmlCustomContainerRenderer : HtmlObjectRenderer<CustomContainer>
 {
+    private static readonly char[] s_argumentSeparators = [' ', '\t'];
+
+    /// <summary>
+    /// Gets or sets a value indicating whether <see cref="CustomContainer.Arguments"/> are rendered as additional CSS classes. Default is <c>true</c>.
+    /// </summary>
+    public bool RenderArgumentsAsClasses { get; set; } = true;
+
     /// <summary>
     /// Writes the object to the specified renderer.
     /// </summary>
@@ -21,7 +28,7 @@ public class HtmlCustomContainerRenderer : HtmlObjectRenderer<CustomContainer>
         renderer.EnsureLine();
         if (renderer.EnableHtmlForBlock)
         {
-            renderer.Write("<div").WriteAttributes(obj).Write('>');
+            renderer.Write("<div").WriteAttributes(GetAttributesToRender(obj)).Write('>');
         }
         // We don't escape a CustomContainer
         renderer.WriteChildren(obj);
@@ -29,5 +36,23 @@ public class HtmlCustomContainerRenderer : HtmlObjectRenderer<CustomContainer>
         {
             renderer.WriteLine("</div>");
         }
+    }
+
+    private HtmlAttributes? GetAttributesToRender(CustomContainer obj)
+    {
+        var attributes = obj.TryGetAttributes();
+        if (!RenderArgumentsAsClasses || string.IsNullOrEmpty(obj.Arguments))
+        {
+            return attributes;
+        }
+
+        // Work on a copy, as rendering must not modify the document
+        var attributesWithArguments = new HtmlAttributes();
+        attributes?.CopyTo(attributesWithArguments, shared: false);
+        foreach (var argument in obj.Arguments!.Split(s_argumentSeparators, StringSplitOptions.RemoveEmptyEntries))
+        {
+            attributesWithArguments.AddClass(argument);
+        }
+        return attributesWithArguments;
     }
 }

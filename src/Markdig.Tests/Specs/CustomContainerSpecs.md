@@ -84,6 +84,15 @@ The content of a custom container can contain any blocks:
 </div>
 ````````````````````````````````
 
+The words following the first one are rendered as additional classes:
+
+```````````````````````````````` example
+::: a-class another-class
+:::
+.
+<div class="a-class another-class"></div>
+````````````````````````````````
+
 ## Inline Custom Container 
 
 A custom container can also be used within an inline container (e.g: paragraph, heading...) by enclosing a text by a new emphasis `::`

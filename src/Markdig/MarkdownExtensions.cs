@@ -232,6 +232,18 @@ public static class MarkdownExtensions
     }
 
     /// <summary>
+    /// Uses the custom container extension with the specified options. If the extension is already registered (e.g. by <see cref="UseAdvancedExtensions"/>), it is replaced.
+    /// </summary>
+    /// <param name="pipeline">The pipeline.</param>
+    /// <param name="options">The options, or <c>null</c> to use the default options.</param>
+    /// <returns>The modified pipeline</returns>
+    public static MarkdownPipelineBuilder UseCustomContainers(this MarkdownPipelineBuilder pipeline, CustomContainerOptions? options)
+    {
+        pipeline.Extensions.ReplaceOrAdd<CustomContainerExtension>(new CustomContainerExtension(options));
+        return pipeline;
+    }
+
+    /// <summary>
     /// Uses the media extension.
     /// </summary>
     /// <param name="pipeline">The pipeline.</param>
