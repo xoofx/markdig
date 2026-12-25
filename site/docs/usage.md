@@ -260,6 +260,33 @@ foreach (var table in document.Descendants<Table>())
 var html = document.ToHtml(pipeline);
 ```
 
+### Render text that is still being received
+
+When a text arrives in parts, such as the answer of an AI model, it often ends with an element that is not closed yet. Call `CompleteOpenElements` before rendering, so that readers don't see its Markdown characters:
+
+```csharp
+var document = Markdown.Parse(receivedText, pipeline);
+
+if (!isComplete)
+{
+    document.CompleteOpenElements();
+}
+
+var html = document.ToHtml(pipeline);
+```
+
+{.table}
+| Received text | Rendered as |
+|---|---|
+| `**bold` | **bold** |
+| `*italic` | *italic* |
+| `` `code `` | `code` |
+| `[text](https://exam` | text |
+| `![image](https://exam` | nothing |
+| `text **` | text |
+
+Only the last block is changed. An unmatched `[` in this block is hidden if it can be the start of a link. A table is rendered as text until its delimiter row (`|---|---|`) is recognized.
+
 ## Next steps
 
 - [CommonMark syntax](commonmark.md) — Core Markdown syntax reference
