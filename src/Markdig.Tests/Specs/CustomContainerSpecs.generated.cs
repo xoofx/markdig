@@ -143,6 +143,23 @@ namespace Markdig.Tests.Specs.CustomContainers
 
             TestParser.TestSpec(":::mycontainer\n<p>This is a raw spoiler</p>\n:::", "<div class=\"mycontainer\"><p>This is a raw spoiler</p>\n</div>", "customcontainers+attributes|advanced", context: "Example 6\nSection Extensions / Custom Container\n");
         }
+
+        // The words following the first one are rendered as additional classes:
+        [Test]
+        public void ExtensionsCustomContainer_Example007()
+        {
+            // Example 7
+            // Section: Extensions / Custom Container
+            //
+            // The following Markdown:
+            //     ::: a-class another-class
+            //     :::
+            //
+            // Should be rendered as:
+            //     <div class="a-class another-class"></div>
+
+            TestParser.TestSpec("::: a-class another-class\n:::", "<div class=\"a-class another-class\"></div>", "customcontainers+attributes|advanced", context: "Example 7\nSection Extensions / Custom Container\n");
+        }
     }
 
     [TestFixture]
@@ -152,9 +169,9 @@ namespace Markdig.Tests.Specs.CustomContainers
         // 
         // A custom container can also be used within an inline container (e.g: paragraph, heading...) by enclosing a text by a new emphasis `::`
         [Test]
-        public void ExtensionsInlineCustomContainer_Example007()
+        public void ExtensionsInlineCustomContainer_Example008()
         {
-            // Example 7
+            // Example 8
             // Section: Extensions / Inline Custom Container 
             //
             // The following Markdown:
@@ -163,14 +180,14 @@ namespace Markdig.Tests.Specs.CustomContainers
             // Should be rendered as:
             //     <p>This is a text <span>with special emphasis</span></p>
 
-            TestParser.TestSpec("This is a text ::with special emphasis::", "<p>This is a text <span>with special emphasis</span></p>", "customcontainers+attributes|advanced", context: "Example 7\nSection Extensions / Inline Custom Container \n");
+            TestParser.TestSpec("This is a text ::with special emphasis::", "<p>This is a text <span>with special emphasis</span></p>", "customcontainers+attributes|advanced", context: "Example 8\nSection Extensions / Inline Custom Container \n");
         }
 
         // Any other emphasis inline can be used within this emphasis inline container:
         [Test]
-        public void ExtensionsInlineCustomContainer_Example008()
+        public void ExtensionsInlineCustomContainer_Example009()
         {
-            // Example 8
+            // Example 9
             // Section: Extensions / Inline Custom Container 
             //
             // The following Markdown:
@@ -179,14 +196,14 @@ namespace Markdig.Tests.Specs.CustomContainers
             // Should be rendered as:
             //     <p>This is a text <span>with special <em>emphasis</em></span></p>
 
-            TestParser.TestSpec("This is a text ::with special *emphasis*::", "<p>This is a text <span>with special <em>emphasis</em></span></p>", "customcontainers+attributes|advanced", context: "Example 8\nSection Extensions / Inline Custom Container \n");
+            TestParser.TestSpec("This is a text ::with special *emphasis*::", "<p>This is a text <span>with special <em>emphasis</em></span></p>", "customcontainers+attributes|advanced", context: "Example 9\nSection Extensions / Inline Custom Container \n");
         }
 
         // Attributes can be attached to a inline custom container:
         [Test]
-        public void ExtensionsInlineCustomContainer_Example009()
+        public void ExtensionsInlineCustomContainer_Example010()
         {
-            // Example 9
+            // Example 10
             // Section: Extensions / Inline Custom Container 
             //
             // The following Markdown:
@@ -195,7 +212,7 @@ namespace Markdig.Tests.Specs.CustomContainers
             // Should be rendered as:
             //     <p>This is a text <span id="myId" class="myemphasis">with special emphasis</span></p>
 
-            TestParser.TestSpec("This is a text ::with special emphasis::{#myId .myemphasis}", "<p>This is a text <span id=\"myId\" class=\"myemphasis\">with special emphasis</span></p>", "customcontainers+attributes|advanced", context: "Example 9\nSection Extensions / Inline Custom Container \n");
+            TestParser.TestSpec("This is a text ::with special emphasis::{#myId .myemphasis}", "<p>This is a text <span id=\"myId\" class=\"myemphasis\">with special emphasis</span></p>", "customcontainers+attributes|advanced", context: "Example 10\nSection Extensions / Inline Custom Container \n");
         }
     }
 }

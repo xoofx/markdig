@@ -15,6 +15,27 @@ namespace Markdig.Extensions.CustomContainers;
 public class CustomContainerExtension : IMarkdownExtension
 {
     /// <summary>
+    /// Initializes a new instance of the <see cref="CustomContainerExtension"/> class.
+    /// </summary>
+    public CustomContainerExtension() : this(null)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CustomContainerExtension"/> class.
+    /// </summary>
+    /// <param name="options">The options, or <c>null</c> to use the default options.</param>
+    public CustomContainerExtension(CustomContainerOptions? options)
+    {
+        Options = options ?? new CustomContainerOptions();
+    }
+
+    /// <summary>
+    /// Gets the options.
+    /// </summary>
+    public CustomContainerOptions Options { get; }
+
+    /// <summary>
     /// Configures this extension for the specified pipeline stage.
     /// </summary>
     public void Setup(MarkdownPipelineBuilder pipeline)
@@ -55,7 +76,10 @@ public class CustomContainerExtension : IMarkdownExtension
             if (!htmlRenderer.ObjectRenderers.Contains<HtmlCustomContainerRenderer>())
             {
                 // Must be inserted before CodeBlockRenderer
-                htmlRenderer.ObjectRenderers.Insert(0, new HtmlCustomContainerRenderer());
+                htmlRenderer.ObjectRenderers.Insert(0, new HtmlCustomContainerRenderer
+                {
+                    RenderArgumentsAsClasses = Options.RenderArgumentsAsClasses
+                });
             }
             if (!htmlRenderer.ObjectRenderers.Contains<HtmlCustomContainerInlineRenderer>())
             {
