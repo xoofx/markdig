@@ -59,6 +59,12 @@ public class GenericAttributesExtension : IMarkdownExtension
                 var startOfAttributes = copy.Start;
                 if (GenericAttributesParser.TryParse(ref copy, out HtmlAttributes? attributes))
                 {
+                    // Text after the attributes belongs to the heading, so leave them to the inline parser
+                    if (block is HeadingBlock && !IsEndOfHeading(copy))
+                    {
+                        return false;
+                    }
+
                     var htmlAttributes = block.GetAttributes();
                     attributes.CopyTo(htmlAttributes);
 
@@ -74,5 +80,16 @@ public class GenericAttributesExtension : IMarkdownExtension
             }
         }
         return false;
+    }
+
+    private static bool IsEndOfHeading(StringSlice slice)
+    {
+        // Skip the optional closing sequence of #s
+        slice.TrimStart();
+        while (slice.CurrentChar == '#')
+        {
+            slice.SkipChar();
+        }
+        return slice.IsEmptyOrWhitespace();
     }
 }
