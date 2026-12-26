@@ -347,6 +347,14 @@ $$
     }
 
     [Test]
+    public void FootnotesKeepTheOrderOfTheirReferencesWhenOneIsUnused()
+    {
+        var html = Markdown.ToHtml("First[^x], second[^y], third[^z].\n\n[^y]: Y\n\n[^unused]: Unused\n\n[^x]: X\n\n[^z]: Z", new MarkdownPipelineBuilder().UseFootnotes().Build());
+
+        Assert.That(Regex.Matches(html, "<li id=\"(.*?)\">\\s*<p>(.)").Select(match => match.Groups[1].Value + match.Groups[2].Value), Is.EqualTo(new[] { "fn:1X", "fn:2Y", "fn:3Z" }));
+    }
+
+    [Test]
     public void CanOpenAutoLinksInNewWindow()
     {
         var pipeline = new MarkdownPipelineBuilder().UseAutoLinks().Build();
