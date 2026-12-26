@@ -244,6 +244,16 @@ public class MiscTests
 </ol>");
     }
 
+    [TestCase("```{.c}\nint x;\n```", "<pre><code class=\"c\">int x;\n</code></pre>")]
+    [TestCase("# A {#a}", "<h1 id=\"a\">A</h1>")]
+    [TestCase("[a](/b){.c}", "<p><a href=\"/b\" class=\"c\">a</a></p>")]
+    [TestCase("# A {#}", "<h1>A {#}</h1>")]
+    [TestCase("# A {.}", "<h1>A {.}</h1>")]
+    public void AttributeIdAndClassCanBeOneCharacterLong(string markdown, string expected)
+    {
+        TestParser.TestSpec(markdown, expected, "attributes");
+    }
+
     [Test]
     public void VisualizeMathExpressions()
     {
