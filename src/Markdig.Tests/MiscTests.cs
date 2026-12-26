@@ -318,6 +318,16 @@ $$
         Assert.IsTrue(test2, "Trailing bracket missing");
     }
 
+    [TestCase("## The `{name}` placeholder", "<h2>The <code>{name}</code> placeholder</h2>")]
+    [TestCase("# `{a}` and {#id}", "<h1 id=\"id\"><code>{a}</code> and </h1>")]
+    [TestCase("# A {.wide} b", "<h1 class=\"wide\">A  b</h1>")]
+    [TestCase("# A {#id}", "<h1 id=\"id\">A</h1>")]
+    [TestCase("# A {#id} ##", "<h1 id=\"id\">A</h1>")]
+    public void HeadingKeepsTheTextAfterBraces(string markdown, string expected)
+    {
+        TestParser.TestSpec(markdown, expected, "attributes");
+    }
+
     [Test]
     public void CanDisableParsingHeadings()
     {
