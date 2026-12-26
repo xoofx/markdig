@@ -155,9 +155,7 @@ public class FootnoteParser : BlockParser
                 var left = (Footnote)leftObj;
                 var right = (Footnote)rightObj;
 
-                return left.Order >= 0 && right.Order >= 0
-                    ? left.Order.CompareTo(right.Order)
-                    : 0;
+                return left.Order.CompareTo(right.Order);
             });
 
         int linkIndex = 0;
