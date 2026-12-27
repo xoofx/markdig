@@ -123,7 +123,66 @@ public class HostProviderBuilder
             return null;
         }
         string url = $"https://www.youtube.com/embed/{videoId}";
-        return string.IsNullOrEmpty(startTime) ? url : $"{url}?start={startTime}";
+        return TryParseYouTubeTime(startTime, out int seconds) ? $"{url}?start={seconds}" : url;
+    }
+
+    /// <summary>
+    /// Parses the time of a YouTube link, such as <c>100</c>, <c>100s</c> or <c>1h2m3s</c>. The embedded player only takes seconds.
+    /// </summary>
+    private static bool TryParseYouTubeTime(string? time, out int seconds)
+    {
+        seconds = 0;
+        if (string.IsNullOrEmpty(time))
+        {
+            return false;
+        }
+
+        long total = 0;
+        long number = 0;
+        bool hasNumber = false;
+
+        foreach (char c in time!)
+        {
+            if (c.IsDigit())
+            {
+                number = number * 10 + (c - '0');
+                hasNumber = true;
+            }
+            else
+            {
+                int unit = c switch
+                {
+                    'h' => 3600,
+                    'm' => 60,
+                    's' => 1,
+                    _ => 0
+                };
+
+                if (!hasNumber || unit == 0)
+                {
+                    return false;
+                }
+
+                total += number * unit;
+                number = 0;
+                hasNumber = false;
+            }
+
+            if (number > int.MaxValue || total > int.MaxValue)
+            {
+                return false;
+            }
+        }
+
+        // A number without a unit is in seconds
+        total += number;
+        if (total > int.MaxValue)
+        {
+            return false;
+        }
+
+        seconds = (int)total;
+        return true;
     }
 
     private static string? Vimeo(Uri uri)
