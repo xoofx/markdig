@@ -73,6 +73,24 @@ public class TestParser
         Assert.AreEqual("", sw.ToString());
     }
 
+    [TestCase("- one\n\n  two", true)]
+    [TestCase("1. one\r\n\r\n2. two", true)]
+    [TestCase("- one\n  - nested\n\n- two", true)]
+    [TestCase("- one\n- two\n\n", false)]
+    public void ListTightnessWithTrackTrivia(string markdown, bool isLoose)
+    {
+        var document = Markdown.Parse(markdown, trackTrivia: true);
+        var list = (ListBlock)document[0];
+
+        Assert.AreEqual(isLoose, list.IsLoose);
+        Assert.AreEqual(isLoose ? 2 : 0, Regex.Matches(document.ToHtml(), "<p>").Count);
+        Assert.IsEmpty(document.Descendants<BlankLineBlock>());
+
+        using var writer = new StringWriter();
+        new RoundtripRenderer(writer).Render(document);
+        Assert.AreEqual(markdown, writer.ToString());
+    }
+
     public static void TestSpec(string inputText, string expectedOutputText, string extensions = null, bool plainText = false, string context = null)
     {
         context ??= string.Empty;

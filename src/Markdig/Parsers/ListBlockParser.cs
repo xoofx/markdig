@@ -145,10 +145,8 @@ public class ListBlockParser : BlockParser
                 if (!(state.NextContinue is ListBlock))
                 {
                     list.CountAllBlankLines++;
-                    if (!state.TrackTrivia)
-                    {
-                        listItem.Add(new BlankLineBlock());
-                    }
+                    // Close removes these markers after determining list tightness. Trivia keeps the original lines.
+                    listItem.Add(new BlankLineBlock());
                 }
                 list.CountBlankLinesReset++;
             }
@@ -359,11 +357,6 @@ public class ListBlockParser : BlockParser
     /// </summary>
     public override bool Close(BlockProcessor processor, Block blockToClose)
     {
-        if (processor.TrackTrivia)
-        {
-            return true;
-        }
-
         // Process only if we have blank lines
         if (blockToClose is ListBlock listBlock && listBlock.CountAllBlankLines > 0)
         {

@@ -210,15 +210,23 @@ Extensions add to or modify these lists.
 
 ## Trivia and roundtripping
 
-Enable trivia tracking for lossless parse→render roundtrips:
+Use `EnableTrackTrivia()` with `RoundtripRenderer` to preserve the original Markdown when editing a document.
 
 ```csharp
+using System.IO;
+using Markdig;
+using Markdig.Renderers.Roundtrip;
+
 var pipeline = new MarkdownPipelineBuilder()
     .EnableTrackTrivia()
     .Build();
 
-var document = Markdown.Parse(markdownText, pipeline);
-var normalized = Markdown.Normalize(markdownText, pipeline: pipeline);
+var document = Markdown.Parse("- one\n\n  two", pipeline);
+using var writer = new StringWriter();
+new RoundtripRenderer(writer).Render(document);
+var markdown = writer.ToString();
 ```
 
-When trivia is tracked, whitespace, extra heading characters, and other non-semantic elements are stored on the AST nodes, allowing the document to be re-rendered as close to the original as possible.
+The blank line separates two paragraphs in one list item. Markdig marks the list as loose (`ListBlock.IsLoose` is `true`), and the roundtrip renderer preserves the blank line and indentation.
+
+Trivia tracking can also preserve whitespace in HTML output. If you need HTML, parse the resulting Markdown with the same extensions and trivia tracking turned off. In this example, use `Markdown.ToHtml(markdown)`.
