@@ -30,12 +30,32 @@ public class TestMediaLinks
     [TestCase(@"![youtube.com](https://www.youtube.com/watch?v=mswPy5bt3TQ)", "<p><iframe src=\"https://www.youtube.com/embed/mswPy5bt3TQ\" class=\"youtube\" width=\"500\" height=\"281\" frameborder=\"0\" allowfullscreen=\"\"></iframe></p>\n")]
     [TestCase("![yandex.ru](https://music.yandex.ru/album/411845/track/4402274)", "<p><iframe src=\"https://music.yandex.ru/iframe/#track/4402274/411845/\" class=\"yandex\" width=\"500\" height=\"281\" frameborder=\"0\"></iframe></p>\n")]
     [TestCase("![vimeo](https://vimeo.com/8607834)", "<p><iframe src=\"https://player.vimeo.com/video/8607834\" class=\"vimeo\" width=\"500\" height=\"281\" frameborder=\"0\" allowfullscreen=\"\"></iframe></p>\n")]
+    [TestCase("![vimeo](https://vimeo.com/76979871/8272103f6e)", "<p><iframe src=\"https://player.vimeo.com/video/76979871?h=8272103f6e\" class=\"vimeo\" width=\"500\" height=\"281\" frameborder=\"0\" allowfullscreen=\"\"></iframe></p>\n")]
+    [TestCase("![vimeo](https://vimeo.com/channels/staffpicks/8607834)", "<p><iframe src=\"https://player.vimeo.com/video/8607834\" class=\"vimeo\" width=\"500\" height=\"281\" frameborder=\"0\" allowfullscreen=\"\"></iframe></p>\n")]
     [TestCase("![ok.ru](https://ok.ru/video/26870090463)", "<p><iframe src=\"https://ok.ru/videoembed/26870090463\" class=\"odnoklassniki\" width=\"500\" height=\"281\" frameborder=\"0\" allowfullscreen=\"\"></iframe></p>\n")]
     [TestCase("![ok.ru](//ok.ru/video/26870090463)", "<p><iframe src=\"https://ok.ru/videoembed/26870090463\" class=\"odnoklassniki\" width=\"500\" height=\"281\" frameborder=\"0\" allowfullscreen=\"\"></iframe></p>\n")]
     public void TestBuiltInHosts(string markdown, string expected)
     {
         string html = Markdown.ToHtml(markdown, GetPipeline());
         Assert.AreEqual(expected, html);
+    }
+
+    [TestCase("https://www.youtube.com/watch?v=mswPy5bt3TQ&t=100", "?start=100")]
+    [TestCase("https://www.youtube.com/watch?v=mswPy5bt3TQ&t=100s", "?start=100")]
+    [TestCase("https://www.youtube.com/watch?v=mswPy5bt3TQ&t=1m40s", "?start=100")]
+    [TestCase("https://www.youtube.com/watch?t=1h2m3s&v=mswPy5bt3TQ", "?start=3723")]
+    [TestCase("https://youtu.be/mswPy5bt3TQ?t=100s", "?start=100")]
+    [TestCase("https://youtu.be/mswPy5bt3TQ?t=2m", "?start=120")]
+    [TestCase("https://youtu.be/mswPy5bt3TQ?t=1h30", "?start=3630")]
+    [TestCase("https://youtu.be/mswPy5bt3TQ?t=", "")]
+    [TestCase("https://youtu.be/mswPy5bt3TQ?t=s", "")]
+    [TestCase("https://youtu.be/mswPy5bt3TQ?t=1x", "")]
+    [TestCase("https://youtu.be/mswPy5bt3TQ?t=99999999999999999999", "")]
+    [TestCase("https://youtu.be/mswPy5bt3TQ?t=2000000000m", "")]
+    public void TestYouTubeStartTime(string url, string expectedQuery)
+    {
+        string html = Markdown.ToHtml($"![video]({url})", GetPipeline());
+        Assert.That(html, Does.StartWith($"<p><iframe src=\"https://www.youtube.com/embed/mswPy5bt3TQ{expectedQuery}\" "));
     }
 
     [TestCase("![static video relative path](./video.mp4)",

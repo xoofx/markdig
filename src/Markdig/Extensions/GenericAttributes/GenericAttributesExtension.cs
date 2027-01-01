@@ -53,12 +53,32 @@ public class GenericAttributesExtension : IMarkdownExtension
             int indexOfAttributes = line.IndexOf('{');
             if (indexOfAttributes >= 0)
             {
+                if (block is HeadingBlock)
+                {
+                    // A pair of backslashes is literal; an unpaired one escapes the brace.
+                    int start = indexOfAttributes;
+                    while (start > line.Start && line.Text[start - 1] == '\\')
+                    {
+                        start--;
+                    }
+                    if ((indexOfAttributes - start) % 2 != 0)
+                    {
+                        return false;
+                    }
+                }
+
                 // Work on a copy
                 var copy = line;
                 copy.Start = indexOfAttributes;
                 var startOfAttributes = copy.Start;
                 if (GenericAttributesParser.TryParse(ref copy, out HtmlAttributes? attributes))
                 {
+                    // Text after the attributes belongs to the heading, so leave them to the inline parser
+                    if (block is HeadingBlock && !IsEndOfHeading(copy))
+                    {
+                        return false;
+                    }
+
                     var htmlAttributes = block.GetAttributes();
                     attributes.CopyTo(htmlAttributes);
 
@@ -74,5 +94,20 @@ public class GenericAttributesExtension : IMarkdownExtension
             }
         }
         return false;
+    }
+
+    private static bool IsEndOfHeading(StringSlice slice)
+    {
+        // Closing hashes require a preceding space or tab, just as in HeadingBlockParser.
+        if (!slice.IsEmpty && !slice.CurrentChar.IsSpaceOrTab())
+        {
+            return false;
+        }
+        slice.TrimStartSpaceOrTab();
+        while (slice.CurrentChar == '#')
+        {
+            slice.SkipChar();
+        }
+        return slice.TrimStartSpaceOrTab();
     }
 }

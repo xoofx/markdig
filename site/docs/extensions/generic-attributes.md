@@ -49,6 +49,10 @@ A paragraph. {#intro .highlight data-section="overview"}
 
 Renders as: `<h2 id="section-1" class="special">My Section</h2>`
 
+Escape the opening brace to show literal text in a heading: `# Title \{#example}` displays `Title {#example}` instead of assigning an ID.
+
+Separate optional closing hashes from the attributes with a space or tab. In `# Title {.wide}##`, the two hashes are part of the heading text.
+
 ### Paragraphs
 
 Place the attributes at the end of the paragraph:

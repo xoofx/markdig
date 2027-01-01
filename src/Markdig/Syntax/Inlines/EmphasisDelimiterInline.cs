@@ -63,6 +63,11 @@ public class EmphasisDelimiterInline : DelimiterInline
     public int DelimiterCount { get; set; }
 
     /// <summary>
+    /// The number of delimiter characters of the run before any of them was matched.
+    /// </summary>
+    internal int RunLength { get; set; }
+
+    /// <summary>
     /// The content as a <see cref="StringSlice"/>.
     /// </summary>
     public StringSlice Content;
