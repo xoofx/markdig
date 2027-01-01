@@ -85,6 +85,32 @@ public sealed class TestExtensionSpanCoverage
         Assert.That(task!.Span, Is.EqualTo(new SourceSpan(2, 4)));
     }
 
+    [TestCase("", false)]
+    [TestCase(" ", true)]
+    [TestCase("\t", true)]
+    public void EmptyTaskWithReferenceDefinition(string suffix, bool isTask)
+    {
+        var markdown = $"- [x]{suffix}\r\n\r\n[x]: /url";
+        foreach (var trackTrivia in new[] { false, true })
+        {
+            var pipeline = new MarkdownPipelineBuilder { TrackTrivia = trackTrivia }.UseTaskLists().Build();
+            var document = Markdown.Parse(markdown, pipeline);
+            Assert.AreEqual(isTask, document.Descendants<TaskList>().Any());
+            Assert.AreEqual(!isTask, document.Descendants<LinkInline>().Any());
+        }
+    }
+
+    [Test]
+    public void TaskListIsRecognizedWhenTrackingTrivia()
+    {
+        var pipeline = new MarkdownPipelineBuilder().EnableTrackTrivia().UseTaskLists().Build();
+
+        // The white space after the list marker is part of the paragraph
+        var document = Markdown.Parse("- [x] a\n-  [ ] b\n- c [x] d\n- [x](u)\n- # [x] e", pipeline);
+
+        Assert.That(document.Descendants<TaskList>().Select(task => task.Checked), Is.EqualTo(new[] { true, false }));
+    }
+
     [Test]
     public void AlertBlockSpanCoversSourceQuote()
     {

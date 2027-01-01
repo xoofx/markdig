@@ -69,7 +69,7 @@ public class GridTableParser : BlockParser
             return BlockState.None;
         }
         // Store the line (if we need later to build a ParagraphBlock because the GridTable was in fact invalid)
-        tableState.AddLine(ref processor.Line);
+        tableState.AddLine(processor);
         var table = new Table(this)
         {
             Line = processor.LineIndex,
@@ -113,13 +113,13 @@ public class GridTableParser : BlockParser
         // the line that ends the table is parsed after it
         if (processor.CurrentChar == '+')
         {
-            tableState.AddLine(ref processor.Line);
+            tableState.AddLine(processor);
             gridTable.UpdateSpanEnd(processor.Line.End);
             return HandleNewRow(processor, tableState, gridTable);
         }
         if (processor.CurrentChar == '|')
         {
-            tableState.AddLine(ref processor.Line);
+            tableState.AddLine(processor);
             gridTable.UpdateSpanEnd(processor.Line.End);
             return HandleContents(processor, tableState, gridTable);
         }
@@ -378,6 +378,9 @@ public class GridTableParser : BlockParser
         var paragraphBlock = new ParagraphBlock(parser)
         {
             Lines = tableState.Lines,
+            Line = gridTable.Line,
+            Column = gridTable.Column,
+            Span = new SourceSpan(gridTable.Span.Start, tableState.Lines.Lines[tableState.Lines.Count - 1].Slice.End),
         };
         parent.Add(paragraphBlock);
         processor.Open(paragraphBlock);

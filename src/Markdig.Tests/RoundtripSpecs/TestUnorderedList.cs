@@ -195,6 +195,9 @@ public class TestUnorderedList
     [TestCase("> 1. \n> - a")]
     [TestCase("- > - \n  > - a")]
     [TestCase("1. - \n\n\n\n")]
+    [TestCase("-\n  -\n\n\n- b")]
+    [TestCase("-\n  -\n\n\n  b")]
+    [TestCase("- - a\n  -\n\n\n  - b")]
     public void TestEmptyItem(string value)
     {
         RoundTrip(value);

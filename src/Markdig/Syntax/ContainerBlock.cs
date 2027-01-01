@@ -260,6 +260,25 @@ public abstract class ContainerBlock : Block, IList<Block>, IReadOnlyList<Block>
         item.Parent = this;
     }
 
+    // Compact in place: removing each marker separately shifts the remaining children repeatedly.
+    internal void RemoveBlankLines(int firstBlankLine)
+    {
+        int write = firstBlankLine;
+        for (int read = firstBlankLine; read < Count; read++)
+        {
+            if (_children[read].Block is BlankLineBlock blank)
+            {
+                blank.Parent = null;
+            }
+            else
+            {
+                _children[write++] = _children[read];
+            }
+        }
+        Array.Clear(_children, write, Count - write);
+        Count = write;
+    }
+
     /// <summary>
     /// Removes at.
     /// </summary>

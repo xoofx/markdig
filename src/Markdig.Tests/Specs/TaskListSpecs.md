@@ -27,3 +27,60 @@ A task is not recognized outside a list item:
 .
 <p>[ ] This is not a task list</p>
 ````````````````````````````````
+
+The marker must be followed by a white space, so a link is not a task:
+
+```````````````````````````````` example
+- [X](https://x.com)
+- [x][ref]
+- [x]done
+
+[ref]: /url
+.
+<ul>
+<li><a href="https://x.com">X</a></li>
+<li><a href="/url">x</a></li>
+<li>[x]done</li>
+</ul>
+````````````````````````````````
+
+The marker must be at the start of the first paragraph of the list item:
+
+```````````````````````````````` example
+- see [x] here
+- [x] first
+
+  [x] second
+.
+<ul class="contains-task-list">
+<li><p>see [x] here</p>
+</li>
+<li class="task-list-item"><p><input disabled="disabled" type="checkbox" checked="checked" /> first</p>
+<p>[x] second</p>
+</li>
+</ul>
+````````````````````````````````
+
+A marker with nothing after it is a task, unless it is a link reference:
+
+```````````````````````````````` example
+- [ ]
+- [x]
+.
+<ul class="contains-task-list">
+<li class="task-list-item"><input disabled="disabled" type="checkbox" /></li>
+<li class="task-list-item"><input disabled="disabled" type="checkbox" checked="checked" /></li>
+</ul>
+````````````````````````````````
+
+```````````````````````````````` example
+- [ ]
+- [x]
+
+[x]: /url
+.
+<ul class="contains-task-list">
+<li class="task-list-item"><input disabled="disabled" type="checkbox" /></li>
+<li><a href="/url">x</a></li>
+</ul>
+````````````````````````````````

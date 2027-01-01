@@ -38,6 +38,8 @@ public class MiscTests
     [TestCase("[bar][fo[ ]o ][][]")]
     [TestCase("[a]b[c[d[e]f]g]h")]
     [TestCase("a[b[c[d]e]f[g]h]i foo [j]k[l[m]n]o")]
+    [TestCase("[foo][bar] baz")]
+    [TestCase("foo [bar][baz] [bim][bam] bom")]
     [TestCase("a[b[c[d]e]f[g]h]i[] [][foo][bar][] foo [j]k[l[m]n]o")]
     [TestCase("a[b[c[d]e]f[g]h]i foo [j]k[l[m]n]o[][]")]
     public void LinkTextMayContainBalancedBrackets(string linkText)
@@ -61,6 +63,14 @@ public class MiscTests
             string actual = Markdown.ToHtml(markdown);
             Assert.AreNotEqual(expected, actual);
         }
+    }
+
+    [TestCase("[foo][bar] baz](/url)", "<p>[foo][bar] baz](/url)</p>")]
+    [TestCase("![foo][bar] baz](/url)", "<p>![foo][bar] baz](/url)</p>")]
+    [TestCase("[foo][bar] baz][def]\n\n[def]: /url", "<p>[foo][bar] baz]<a href=\"/url\">def</a></p>")]
+    public void UndefinedFullReferenceDoesNotStartAnotherLink(string markdown, string expected)
+    {
+        TestParser.TestSpec(markdown, expected);
     }
 
     [Theory]
@@ -244,6 +254,16 @@ public class MiscTests
 </ol>");
     }
 
+    [TestCase("```{.c}\nint x;\n```", "<pre><code class=\"c\">int x;\n</code></pre>")]
+    [TestCase("# A {#a}", "<h1 id=\"a\">A</h1>")]
+    [TestCase("[a](/b){.c}", "<p><a href=\"/b\" class=\"c\">a</a></p>")]
+    [TestCase("# A {#}", "<h1>A {#}</h1>")]
+    [TestCase("# A {.}", "<h1>A {.}</h1>")]
+    public void AttributeIdAndClassCanBeOneCharacterLong(string markdown, string expected)
+    {
+        TestParser.TestSpec(markdown, expected, "attributes");
+    }
+
     [Test]
     public void VisualizeMathExpressions()
     {
@@ -318,6 +338,31 @@ $$
         Assert.IsTrue(test2, "Trailing bracket missing");
     }
 
+    [TestCase("## The `{name}` placeholder", "<h2>The <code>{name}</code> placeholder</h2>")]
+    [TestCase("# `{a}` and {#id}", "<h1 id=\"id\"><code>{a}</code> and </h1>")]
+    [TestCase("# A {.wide} b", "<h1 class=\"wide\">A  b</h1>")]
+    [TestCase("# A {#id}", "<h1 id=\"id\">A</h1>")]
+    [TestCase("# A {#id} ##", "<h1 id=\"id\">A</h1>")]
+    [TestCase("# A {.wide}##", "<h1 class=\"wide\">A ##</h1>")]
+    [TestCase("# A {.wide}\t##\t", "<h1 class=\"wide\">A</h1>")]
+    public void HeadingKeepsTheTextAfterBraces(string markdown, string expected)
+    {
+        TestParser.TestSpec(markdown, expected, "attributes");
+    }
+
+    [TestCase(@"# A \{#long}", "<h1>A {#long}</h1>")]
+    [TestCase(@"# A \{.wide} ##", "<h1>A {.wide}</h1>")]
+    [TestCase(@"# A \\{#long}", @"<h1 id=""long"">A \</h1>")]
+    [TestCase(@"# A \\\{.wide}", @"<h1>A \{.wide}</h1>")]
+    [TestCase(@"# A \\\\{.wide}", @"<h1 class=""wide"">A \\</h1>")]
+    [TestCase(@"# A `\{#long}`", @"<h1>A <code>\{#long}</code></h1>")]
+    [TestCase(@"# A \{#long} {#other}", "<h1 id=\"other\">A {#long} </h1>")]
+    [TestCase("~~~csharp{#long .wide}\ntext\n~~~", "<pre><code id=\"long\" class=\"wide language-csharp\">text\n</code></pre>")]
+    public void AttributeOpeningBraceEscapesInHeadings(string markdown, string expected)
+    {
+        TestParser.TestSpec(markdown, expected, "attributes");
+    }
+
     [Test]
     public void CanDisableParsingHeadings()
     {
@@ -344,6 +389,14 @@ $$
         parser.ParseSetextHeadings = true;
         Assert.IsTrue(parser.ParseSetexHeadings);
 #pragma warning restore CS0618
+    }
+
+    [Test]
+    public void FootnotesKeepTheOrderOfTheirReferencesWhenOneIsUnused()
+    {
+        var html = Markdown.ToHtml("First[^x], second[^y], third[^z].\n\n[^y]: Y\n\n[^unused]: Unused\n\n[^x]: X\n\n[^z]: Z", new MarkdownPipelineBuilder().UseFootnotes().Build());
+
+        Assert.That(Regex.Matches(html, "<li id=\"(.*?)\">\\s*<p>(.)").Select(match => match.Groups[1].Value + match.Groups[2].Value), Is.EqualTo(new[] { "fn:1X", "fn:2Y", "fn:3Z" }));
     }
 
     [Test]
@@ -727,6 +780,20 @@ Continued 3a</p>
         TestParser.TestSpec(markdown, expected);
     }
 
+    // Only an empty list item ends at the first blank line. An item with content on the line
+    // after the marker continues like any other item.
+    [TestCase("-\n  foo\n\n  bar", "<ul>\n<li>\n<p>foo</p>\n<p>bar</p>\n</li>\n</ul>\n")]
+    [TestCase("- \n  foo\n\n\n  bar", "<ul>\n<li>\n<p>foo</p>\n<p>bar</p>\n</li>\n</ul>\n")]
+    [TestCase("1.\n   foo\n\n   bar", "<ol>\n<li>\n<p>foo</p>\n<p>bar</p>\n</li>\n</ol>\n")]
+    [TestCase("-\n  ```\n  foo\n  ```\n\n  bar", "<ul>\n<li>\n<pre><code>foo\n</code></pre>\n<p>bar</p>\n</li>\n</ul>\n")]
+    [TestCase("-\n  - foo\n\n  bar", "<ul>\n<li>\n<ul>\n<li>foo</li>\n</ul>\n<p>bar</p>\n</li>\n</ul>\n")]
+    [TestCase("-\n  foo\n\n-\n\n  bar", "<ul>\n<li>\n<p>foo</p>\n</li>\n<li></li>\n</ul>\n<p>bar</p>\n")]
+    [TestCase("-\n  foo\n\n bar", "<ul>\n<li>foo</li>\n</ul>\n<p>bar</p>\n")]
+    public void TestListItemStartingWithBlankLine(string markdown, string expected)
+    {
+        TestParser.TestSpec(markdown, expected);
+    }
+
     // The lines of a setext heading are inline content like the lines of a paragraph,
     // so two or more trailing spaces make a hard line break.
     [TestCase("foo  \nbar\n---", "<h2>foo<br />\nbar</h2>\n")]
@@ -766,6 +833,22 @@ Continued 3a</p>
     public void TestTabAtStartOfIndentedCode(string markdown, string expected)
     {
         TestParser.TestSpec(markdown, expected);
+    }
+
+    // Trailing lines with only spaces or tabs left after the indent are blank lines and are not part of the code.
+    [TestCase("    a\n      \nb", "<pre><code>a\n</code></pre>\n<p>b</p>\n")]
+    [TestCase("    a\n      ", "<pre><code>a\n</code></pre>\n")]
+    [TestCase("    a\n\t \n\t\nb", "<pre><code>a\n</code></pre>\n<p>b</p>\n")]
+    [TestCase("    a\r\n      \r\n", "<pre><code>a\n</code></pre>\n")]
+    [TestCase(">     a\n>       \n> b", "<blockquote>\n<pre><code>a\n</code></pre>\n<p>b</p>\n</blockquote>\n")]
+    [TestCase("    a\n      \n    b", "<pre><code>a\n  \nb\n</code></pre>\n")]
+    [TestCase("    a\n    \u00A0\nb", "<pre><code>a\n\u00A0\n</code></pre>\n<p>b</p>\n")]
+    [TestCase("    a\n    \u2003", "<pre><code>a\n\u2003\n</code></pre>\n")]
+    [TestCase("    a\n     \n\t \n", "<pre><code>a\n</code></pre>\n")]
+    public void TestIndentedCodeTrailingWhitespaceLines(string markdown, string expected)
+    {
+        TestParser.TestSpec(markdown, expected);
+        TestRoundtrip.RoundTrip(markdown);
     }
 
     [TestCase(" ~~~\n \tfoo\n\tbar\n ~~~", "<pre><code>\tfoo\n   bar\n</code></pre>\n")]

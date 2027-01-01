@@ -115,4 +115,16 @@ public class TestFencedCodeBlock
     {
         RoundTrip(value);
     }
+
+    [TestCase("\n```a``` b")]
+    [TestCase("\n\n  ```a``` b\n")]
+    [TestCase("  ```a``` b")]
+    [TestCase("a\n\n\n```b```\n")]
+    [TestCase("a\r\n\r\n\r\n```b``` c\r\n")]
+    [TestCase("- a\n\n\n  ```b```\n")]
+    [TestCase("> a\n>\n>\n> ```b```\n")]
+    public void TestCodeSpanOfThreeBackticksAfterBlankLines(string value)
+    {
+        RoundTrip(value);
+    }
 }
