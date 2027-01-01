@@ -280,6 +280,9 @@ public abstract class FencedBlockParserBase<T> : FencedBlockParserBase where T :
             line.TrimStartSpaceOrTab();
         }
 
+        // Creating the block takes the pending blank lines, which have to go back if this turns out not to be a fence
+        var linesBefore = processor.LinesBefore;
+
         var fenced = CreateFencedBlock(processor);
         {
             fenced.Column = processor.Column;
@@ -295,6 +298,7 @@ public abstract class FencedBlockParserBase<T> : FencedBlockParserBase where T :
         // If the info parser was not successful, early exit
         if (InfoParser != null && !InfoParser(processor, ref line, fenced, matchChar))
         {
+            processor.LinesBefore = linesBefore;
             return BlockState.None;
         }
 
