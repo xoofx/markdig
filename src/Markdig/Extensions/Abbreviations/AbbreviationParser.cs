@@ -99,7 +99,7 @@ public class AbbreviationParser : BlockParser
         {
             if (leaf.Inline is not null)
             {
-                SubstituteInlineTree(leaf.Inline, prefixTree, stack);
+                SubstituteInlineTree(leaf.Inline, prefixTree, stack, inlineProcessor.Document);
             }
         }
     }
@@ -107,7 +107,8 @@ public class AbbreviationParser : BlockParser
     private static void SubstituteInlineTree(
         ContainerInline root,
         CompactPrefixTree<Abbreviation> prefixTree,
-        Stack<ContainerInline> stack)
+        Stack<ContainerInline> stack,
+        MarkdownDocument document)
     {
         stack.Push(root);
 
@@ -120,7 +121,7 @@ public class AbbreviationParser : BlockParser
                 var next = child.NextSibling;
                 if (child is LiteralInline literal)
                 {
-                    SubstituteInLiteral(literal, prefixTree);
+                    SubstituteInLiteral(literal, prefixTree, document);
                 }
                 else if (child is ContainerInline childContainer)
                 {
@@ -131,7 +132,10 @@ public class AbbreviationParser : BlockParser
         }
     }
 
-    private static void SubstituteInLiteral(LiteralInline literal, CompactPrefixTree<Abbreviation> prefixTree)
+    private static void SubstituteInLiteral(
+        LiteralInline literal,
+        CompactPrefixTree<Abbreviation> prefixTree,
+        MarkdownDocument document)
     {
         var content = literal.Content;
         var text = content.Text;
@@ -175,6 +179,13 @@ public class AbbreviationParser : BlockParser
             {
                 var match = abbreviationMatch.Key;
                 if (!IsValidAbbreviationEnding(match, content, i))
+                {
+                    continue;
+                }
+
+                // Every occurrence writes the title out again, so charge
+                // its length against the same budget as link references.
+                if (!ReferenceExpansionBudget.TryCharge(document, abbreviationMatch.Value.Text.Length))
                 {
                     continue;
                 }

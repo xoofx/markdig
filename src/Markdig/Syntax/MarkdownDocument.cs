@@ -22,6 +22,10 @@ public class MarkdownDocument : ContainerBlock
     /// </summary>
     public int LineCount;
 
+    // Remaining budget for expanding link reference definitions and
+    // abbreviation titles, or -1 when no budget was set for this document.
+    internal int RemainingReferenceExpansion = -1;
+
     /// <summary>
     /// Gets a list of zero-based indexes of line beginnings in the source span
     /// <para>Available if <see cref="MarkdownPipelineBuilder.PreciseSourceLocation"/> is used, otherwise null</para>
