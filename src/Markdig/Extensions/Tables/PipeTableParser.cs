@@ -128,6 +128,44 @@ public class PipeTableParser : InlineParser, IPostInlineProcessor
         return true;
     }
 
+    /// <summary>
+    /// Finds whether the pipes of the paragraph being parsed are expected to separate the cells of a table.
+    /// </summary>
+    /// <param name="processor">The inline processor.</param>
+    /// <param name="text">The text of the paragraph.</param>
+    internal bool IsTableExpected(InlineProcessor processor, string text)
+    {
+        if (!processor.Block!.IsParagraphBlock)
+        {
+            return false;
+        }
+
+        if (!Options.RequireHeaderSeparator)
+        {
+            return true;
+        }
+
+        // The text of a single line is the whole document, but a single line has no header separator anyway
+        if (processor.LineCount < 2)
+        {
+            return false;
+        }
+
+        int start = 0;
+        while (start < text.Length)
+        {
+            int end = FindLineEnd(text, start, text.Length - 1);
+            if (IsHeaderSeparatorLine(text, start, end))
+            {
+                return true;
+            }
+
+            start = end + 2;
+        }
+
+        return false;
+    }
+
     private static bool IsHeaderSeparatorColonBeforePipe(StringSlice slice)
     {
         if (slice.PeekChar() != '|')

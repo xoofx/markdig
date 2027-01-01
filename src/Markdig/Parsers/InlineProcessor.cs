@@ -99,6 +99,11 @@ public class InlineProcessor
     public int LineIndex { get; private set; }
 
     /// <summary>
+    /// Gets the number of lines of the current <see cref="Block"/>.
+    /// </summary>
+    internal int LineCount => lineOffsets.Count;
+
+    /// <summary>
     /// Gets the parser states that can be used by <see cref="InlineParser"/> using their <see cref="ParserBase{Inline}.Index"/> property.
     /// </summary>
     public object[] ParserStates { get; private set; } = null!; // Set in Setup
