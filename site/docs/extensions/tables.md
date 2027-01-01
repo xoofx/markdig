@@ -89,6 +89,34 @@ not just the published specification examples. The repository's
 and known limitations. This does **not** promise identical whole-document HTML:
 Markdig's other block parsers, trivia mode and renderers still have differences.
 
+### Roundtripping strict GFM tables
+
+Enable trivia tracking and set up the roundtrip renderer with the same pipeline:
+
+```csharp
+using System.IO;
+using Markdig;
+using Markdig.Extensions.Tables;
+using Markdig.Renderers.Roundtrip;
+
+var pipeline = new MarkdownPipelineBuilder()
+    .EnableTrackTrivia()
+    .UsePipeTables(new PipeTableOptions { UseGfmRules = true })
+    .Build();
+var document = Markdown.Parse(markdown, pipeline);
+using var writer = new StringWriter();
+var renderer = new RoundtripRenderer(writer);
+pipeline.Setup(renderer);
+renderer.Write(document);
+var result = writer.ToString();
+```
+
+This preserves the original delimiter row, spacing, line endings and extra cells ignored by GFM. When editing cell text, use literal pipes: the renderer adds the table escape, including inside code and links. Empty cells added by the parser to pad a short row are omitted unless needed to keep an edit in its column.
+
+In trivia mode, a paragraph immediately before the header keeps its own pipe escapes. As with other tracked whitespace and escapes, use a separate parse without trivia for standard GFM HTML.
+
+This targets edits within existing cells, not structural changes to the table. Use normalization when you need to regenerate the layout.
+
 ### Column alignment
 
 Use colons in the separator row to control alignment:

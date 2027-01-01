@@ -93,6 +93,11 @@ internal sealed class GfmPipeTableParser : BlockParser
             Column = header.Column,
             Span = new SourceSpan(header.Slice.Start, processor.Line.End)
         };
+        if (processor.TrackTrivia)
+        {
+            table.DelimiterRowTriviaBefore = processor.UseTrivia(processor.Start - 1);
+            table.DelimiterRow = processor.Line;
+        }
         foreach (var definition in definitions)
         {
             int dashes = definition.SeparatorDashCount.GetValueOrDefault();
@@ -107,7 +112,10 @@ internal sealed class GfmPipeTableParser : BlockParser
             }
             table.ColumnDefinitions.Add(definition);
         }
-        AddRow(table, header, headerCells, true);
+        var headerIndent = processor.TrackTrivia && paragraph.Lines.Count == 1
+            ? paragraph.TriviaBefore
+            : StringSlice.Empty;
+        AddRow(table, header, headerCells, true, processor.TrackTrivia, headerIndent);
 
         paragraph.Lines.RemoveAt(paragraph.Lines.Count - 1);
         if (paragraph.Lines.Count == 0)
@@ -119,7 +127,9 @@ internal sealed class GfmPipeTableParser : BlockParser
             paragraph.Span.End = paragraph.Lines.Lines[paragraph.Lines.Count - 1].Slice.End;
             // cmark-gfm inserts this text directly, without interpreting link
             // reference definitions when the original paragraph becomes a table.
-            var preceding = new ParagraphBlock(this)
+            // In trivia mode keep the paragraph's parser so the GFM cell prepass does not
+            // discard its pipe escapes. Normal HTML parsing retains cmark-gfm's unescaping.
+            var preceding = new ParagraphBlock(processor.TrackTrivia ? paragraph.Parser : this)
             {
                 Lines = paragraph.Lines,
                 Line = paragraph.Line,
@@ -128,13 +138,21 @@ internal sealed class GfmPipeTableParser : BlockParser
                 LinesBefore = paragraph.LinesBefore,
                 IsOpen = false
             };
-            for (int i = 0; i < preceding.Lines.Count; i++)
+            if (processor.TrackTrivia)
             {
-                ref var slice = ref preceding.Lines.Lines[i].Slice;
-                while (!slice.IsEmpty && slice.CurrentChar.IsSpaceOrTab()) slice.SkipChar();
+                preceding.TriviaBefore = paragraph.TriviaBefore;
+                preceding.NewLine = preceding.Lines.Lines[preceding.Lines.Count - 1].NewLine;
             }
-            ref var last = ref preceding.Lines.Lines[preceding.Lines.Count - 1].Slice;
-            while (!last.IsEmpty && last.Text[last.End].IsSpaceOrTab()) last.End--;
+            else
+            {
+                for (int i = 0; i < preceding.Lines.Count; i++)
+                {
+                    ref var slice = ref preceding.Lines.Lines[i].Slice;
+                    while (!slice.IsEmpty && slice.CurrentChar.IsSpaceOrTab()) slice.SkipChar();
+                }
+                ref var last = ref preceding.Lines.Lines[preceding.Lines.Count - 1].Slice;
+                while (!last.IsEmpty && last.Text[last.End].IsSpaceOrTab()) last.End--;
+            }
             paragraph.Parent!.Insert(paragraph.Parent.IndexOf(paragraph), preceding);
             paragraph.Lines = new StringLineGroup(1);
         }
@@ -215,7 +233,7 @@ internal sealed class GfmPipeTableParser : BlockParser
         while (!cell.IsEmpty && cell.Text[cell.End].IsSpaceOrTab()) cell.End--;
     }
 
-    private static void AddRow(Table table, StringLine line, List<StringSlice> cells, bool isHeader)
+    private static void AddRow(Table table, StringLine line, List<StringSlice> cells, bool isHeader, bool trackTrivia, StringSlice leadingIndent)
     {
         var row = new TableRow
         {
@@ -224,9 +242,19 @@ internal sealed class GfmPipeTableParser : BlockParser
             Column = line.Column,
             Span = new SourceSpan(line.Slice.Start, line.Slice.End)
         };
+
+        if (trackTrivia)
+        {
+            row.NewLine = line.NewLine;
+            row.TriviaBefore = leadingIndent;
+        }
+
+        // SplitRow already found the content bounds. Keep the gaps between them without rescanning.
+        int gapStart = line.Slice.Start;
         for (int i = 0; i < table.ColumnDefinitions.Count; i++)
         {
-            var content = i < cells.Count ? cells[i] : new StringSlice(line.Slice.Text, line.Slice.End + 1, line.Slice.End);
+            bool isAutocompleted = i >= cells.Count;
+            var content = !isAutocompleted ? cells[i] : new StringSlice(line.Slice.Text, line.Slice.End + 1, line.Slice.End);
             int column = line.Column + content.Start - line.Slice.Start;
             var paragraph = new ParagraphBlock(table.Parser)
             {
@@ -235,9 +263,29 @@ internal sealed class GfmPipeTableParser : BlockParser
                 Span = new SourceSpan(content.Start, content.End)
             };
             paragraph.AppendLine(ref content, column, line.Line, content.Start, false);
-            var cell = new TableCell { Line = paragraph.Line, Column = column, ColumnIndex = i, Span = paragraph.Span };
+            var cell = new TableCell
+            {
+                Line = paragraph.Line,
+                Column = column,
+                ColumnIndex = i,
+                Span = paragraph.Span,
+                IsAutocompleted = isAutocompleted
+            };
+            if (trackTrivia && !isAutocompleted)
+            {
+                if (content.Start > gapStart)
+                {
+                    cell.TriviaBefore = new StringSlice(line.Slice.Text, gapStart, content.Start - 1);
+                }
+                gapStart = content.End + 1;
+            }
             cell.Add(paragraph);
             row.Add(cell);
+        }
+        if (trackTrivia)
+        {
+            // Includes padding, the closing pipe and any cells beyond the header width.
+            row.TriviaAfter = new StringSlice(line.Slice.Text, gapStart, line.Slice.End);
         }
         table.Add(row);
         table.Span.End = Math.Max(table.Span.End, line.Slice.End);
@@ -292,7 +340,29 @@ internal sealed class GfmPipeTableParser : BlockParser
             var cells = SplitRow(line.Slice);
             if (cells.Count == 0) return BlockState.None;
             pending.AutocompletedCells += Math.Max(0, pending.Table.ColumnDefinitions.Count - cells.Count);
-            AddRow(pending.Table, line, cells, false);
+            // Quotes can capture a whitespace-only line as prefix trivia. Non-ASCII whitespace
+            // is cell content, so only keep the part before this row on the quote marker.
+            if (processor.TrackTrivia && processor.TriviaStart > processor.Start)
+            {
+                for (var parent = pending.Parent; parent is not null; parent = parent.Parent)
+                {
+                    if (parent is QuoteBlock quote && quote.QuoteLines.Count > 0)
+                    {
+                        var marker = quote.QuoteLines[quote.QuoteLines.Count - 1];
+                        var after = marker.TriviaAfter;
+                        if (after.Overlaps(line.Slice))
+                        {
+                            after.End = processor.Start - 1;
+                            marker.TriviaAfter = after;
+                            processor.TriviaStart = processor.Start;
+                        }
+                        break;
+                    }
+                }
+            }
+
+            var leadingIndent = processor.TrackTrivia ? processor.UseTrivia(processor.Start - 1) : StringSlice.Empty;
+            AddRow(pending.Table, line, cells, false, processor.TrackTrivia, leadingIndent);
             pending.IsOpen = true;
             return BlockState.BreakDiscard;
         }

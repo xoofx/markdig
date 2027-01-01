@@ -7,6 +7,7 @@ using Markdig.Parsers;
 using Markdig.Parsers.Inlines;
 using Markdig.Renderers;
 using Markdig.Renderers.Normalize;
+using Markdig.Renderers.Roundtrip;
 
 namespace Markdig.Extensions.Tables;
 
@@ -80,6 +81,11 @@ public class PipeTableExtension : IMarkdownExtension
         if (renderer is NormalizeRenderer normalizeRenderer && !normalizeRenderer.ObjectRenderers.Contains<NormalizeTableRenderer>())
         {
             normalizeRenderer.ObjectRenderers.AddIfNotAlready<NormalizeTableRenderer>();
+        }
+
+        if (Options.UseGfmRules && pipeline.TrackTrivia && renderer is RoundtripRenderer roundtripRenderer)
+        {
+            roundtripRenderer.ObjectRenderers.AddIfNotAlready<RoundtripTableRenderer>();
         }
     }
 }
