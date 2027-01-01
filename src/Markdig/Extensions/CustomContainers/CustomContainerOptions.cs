@@ -10,7 +10,7 @@ namespace Markdig.Extensions.CustomContainers;
 public class CustomContainerOptions
 {
     /// <summary>
-    /// Gets or sets a value indicating whether the arguments of a block container (e.g. `b c` in `::: a b c`) are rendered as additional CSS classes. Default is <c>true</c>.
+    /// Gets or sets a value indicating whether the arguments of a block container (e.g. `b c` in `::: a b c`) are rendered as additional CSS classes. Default is <c>false</c>.
     /// </summary>
-    public bool RenderArgumentsAsClasses { get; set; } = true;
+    public bool RenderArgumentsAsClasses { get; set; }
 }

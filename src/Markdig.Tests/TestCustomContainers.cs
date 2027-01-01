@@ -11,6 +11,8 @@ namespace Markdig.Tests;
 [TestFixture]
 public class TestCustomContainers
 {
+    private static readonly CustomContainerOptions s_options = new() { RenderArgumentsAsClasses = true };
+
     [TestCase("::: a\n:::", "<div class=\"a\"></div>\n")]
     [TestCase("::: a b\n:::", "<div class=\"a b\"></div>\n")]
     [TestCase("::: a b c d\n:::", "<div class=\"a b c d\"></div>\n")]
@@ -21,24 +23,25 @@ public class TestCustomContainers
     [TestCase("``` a b\n```", "<pre><code class=\"language-a\"></code></pre>\n")]
     public void ArgumentsAreRenderedAsClasses(string markdown, string expected)
     {
-        Assert.AreEqual(expected, Markdown.ToHtml(markdown, new MarkdownPipelineBuilder().UseCustomContainers().Build()));
-        Assert.AreEqual(expected, Markdown.ToHtml(markdown, new MarkdownPipelineBuilder().UseAdvancedExtensions().Build()));
+        Assert.AreEqual(expected, Markdown.ToHtml(markdown, new MarkdownPipelineBuilder().UseCustomContainers(s_options).Build()));
+        Assert.AreEqual(expected, Markdown.ToHtml(markdown, new MarkdownPipelineBuilder().UseAdvancedExtensions().UseCustomContainers(s_options).Build()));
+        Assert.AreEqual(expected, Markdown.ToHtml(markdown, new MarkdownPipelineBuilder().UseCustomContainers(s_options).UseAdvancedExtensions().Build()));
     }
 
     [Test]
     public void ArgumentsAreCombinedWithAttributes()
     {
-        var pipeline = new MarkdownPipelineBuilder().UseCustomContainers().UseGenericAttributes().Build();
+        var pipeline = new MarkdownPipelineBuilder().UseCustomContainers(s_options).UseGenericAttributes().Build();
 
         Assert.AreEqual(
             "<div id=\"id\" class=\"extra a b c\" key=\"value\"></div>\n",
-            Markdown.ToHtml("::: a b c {#id .extra key=value}\n:::", pipeline));
+            Markdown.ToHtml("::: a b extra a b c {#id .extra key=value}\n:::", pipeline));
     }
 
     [Test]
     public void ArgumentsAreRenderedAsClassesWhenTrackingTrivia()
     {
-        var pipeline = new MarkdownPipelineBuilder().UseCustomContainers().EnableTrackTrivia().Build();
+        var pipeline = new MarkdownPipelineBuilder().UseCustomContainers(s_options).EnableTrackTrivia().Build();
 
         Assert.AreEqual("<div class=\"a b\"></div>\n", Markdown.ToHtml("::: a b\n:::", pipeline));
         Assert.AreEqual("<div class=\"a b\"></div>\n", Markdown.ToHtml(":::a b\n:::", pipeline));
@@ -58,17 +61,28 @@ public class TestCustomContainers
     }
 
     [Test]
-    public void NullOptionsUseTheDefaults()
+    public void ArgumentsAreDataByDefault()
     {
-        var pipeline = new MarkdownPipelineBuilder().UseCustomContainers(null).Build();
+        const string markdown = "::: a b\n:::";
+        const string expected = "<div class=\"a\"></div>\n";
+        Assert.AreEqual(expected, Markdown.ToHtml(markdown, new MarkdownPipelineBuilder().UseCustomContainers().Build()));
+        Assert.AreEqual(expected, Markdown.ToHtml(markdown, new MarkdownPipelineBuilder().UseCustomContainers(null).Build()));
+        Assert.AreEqual(expected, Markdown.ToHtml(markdown, new MarkdownPipelineBuilder().UseAdvancedExtensions().Build()));
+        Assert.IsFalse(new HtmlCustomContainerRenderer().RenderArgumentsAsClasses);
+    }
 
-        Assert.AreEqual("<div class=\"a b\"></div>\n", Markdown.ToHtml("::: a b\n:::", pipeline));
+    [Test]
+    public void ManyArgumentsKeepFirstOccurrenceOrder()
+    {
+        var classes = string.Join(" ", Enumerable.Range(0, 4096).Select(i => $"item-{i}"));
+        var pipeline = new MarkdownPipelineBuilder().UseCustomContainers(s_options).Build();
+        Assert.AreEqual($"<div class=\"a A {classes}\"></div>\n", Markdown.ToHtml($"::: a A {classes} {classes} a\n:::", pipeline));
     }
 
     [Test]
     public void RenderingDoesNotModifyTheDocument()
     {
-        var pipeline = new MarkdownPipelineBuilder().UseCustomContainers().Build();
+        var pipeline = new MarkdownPipelineBuilder().UseCustomContainers(s_options).Build();
         var document = Markdown.Parse("::: a b c\n:::", pipeline);
 
         Assert.AreEqual("<div class=\"a b c\"></div>\n", document.ToHtml(pipeline));

@@ -36,16 +36,16 @@ This is a warning container. You can put **any Markdown** content here.
 </div>
 ```
 
-The text after `:::` becomes the CSS class of the `<div>`. Several words separated by spaces become several classes: `::: warning large` generates `<div class="warning large">`.
+By default, only the first word after `:::` (`CustomContainer.Info`) becomes a CSS class. The remaining text is available as `CustomContainer.Arguments`.
 
-The first word is available as `CustomContainer.Info` and the rest as `CustomContainer.Arguments`. To render only the first word as a class, switch off `RenderArgumentsAsClasses`:
+Enable `RenderArgumentsAsClasses` to append space- or tab-separated arguments as classes in source order, skipping duplicates. For example, `::: warning large warning` then produces `<div class="warning large">`.
 
 ```csharp
 using Markdig.Extensions.CustomContainers;
 
 var pipeline = new MarkdownPipelineBuilder()
     .UseAdvancedExtensions()
-    .UseCustomContainers(new CustomContainerOptions { RenderArgumentsAsClasses = false })
+    .UseCustomContainers(new CustomContainerOptions { RenderArgumentsAsClasses = true })
     .Build();
 ```
 

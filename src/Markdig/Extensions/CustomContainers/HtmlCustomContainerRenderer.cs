@@ -16,9 +16,9 @@ public class HtmlCustomContainerRenderer : HtmlObjectRenderer<CustomContainer>
     private static readonly char[] s_argumentSeparators = [' ', '\t'];
 
     /// <summary>
-    /// Gets or sets a value indicating whether <see cref="CustomContainer.Arguments"/> are rendered as additional CSS classes. Default is <c>true</c>.
+    /// Gets or sets a value indicating whether <see cref="CustomContainer.Arguments"/> are rendered as additional CSS classes. Default is <c>false</c>.
     /// </summary>
-    public bool RenderArgumentsAsClasses { get; set; } = true;
+    public bool RenderArgumentsAsClasses { get; set; }
 
     /// <summary>
     /// Writes the object to the specified renderer.
@@ -49,9 +49,14 @@ public class HtmlCustomContainerRenderer : HtmlObjectRenderer<CustomContainer>
         // Work on a copy, as rendering must not modify the document
         var attributesWithArguments = new HtmlAttributes();
         attributes?.CopyTo(attributesWithArguments, shared: false);
+        var classes = attributesWithArguments.Classes ??= new List<string>();
+        var seen = new HashSet<string>(classes, StringComparer.Ordinal);
         foreach (var argument in obj.Arguments!.Split(s_argumentSeparators, StringSplitOptions.RemoveEmptyEntries))
         {
-            attributesWithArguments.AddClass(argument);
+            if (seen.Add(argument))
+            {
+                classes.Add(argument);
+            }
         }
         return attributesWithArguments;
     }
