@@ -18,6 +18,7 @@ namespace Markdig.Extensions.AutoIdentifiers;
 public class AutoIdentifierExtension : IMarkdownExtension
 {
     private const string AutoIdentifierKey = "AutoIdentifier";
+    private const string LastSuffixesKey = "AutoIdentifierLastSuffixes";
 
     private static readonly StripRendererCache _rendererCache = new();
 
@@ -185,10 +186,17 @@ public class AutoIdentifierExtension : IMarkdownExtension
         var headingId = baseHeadingId;
         if (!identifiers.Add(headingId))
         {
+            var lastSuffixes = processor.Document.GetData(LastSuffixesKey) as Dictionary<string, uint>;
+            if (lastSuffixes is null)
+            {
+                lastSuffixes = new Dictionary<string, uint>();
+                processor.Document.SetData(LastSuffixesKey, lastSuffixes);
+            }
+
             var headingBuffer = new ValueStringBuilder(stackalloc char[ValueStringBuilder.StackallocThreshold]);
             headingBuffer.Append(baseHeadingId);
             headingBuffer.Append('-');
-            uint index = 0;
+            lastSuffixes.TryGetValue(baseHeadingId, out uint index);
             do
             {
                 index++;
@@ -198,6 +206,7 @@ public class AutoIdentifierExtension : IMarkdownExtension
             }
             while (!identifiers.Add(headingId));
             headingBuffer.Dispose();
+            lastSuffixes[baseHeadingId] = index;
         }
 
         attributes.Id = headingId;

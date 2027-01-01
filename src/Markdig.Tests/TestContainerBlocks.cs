@@ -209,6 +209,26 @@ public class TestContainerBlocks
     }
 
     [Test]
+    public void RemovingBlankLinesDetachesOnlyTheMarkers()
+    {
+        var first = new ParagraphBlock();
+        var last = new ParagraphBlock();
+        var middleBlank = new BlankLineBlock();
+        var trailingBlank = new BlankLineBlock();
+        var container = new MockContainerBlock { first, middleBlank, last, trailingBlank };
+
+        container.RemoveBlankLines(1);
+
+        Assert.AreEqual(2, container.Count);
+        Assert.AreSame(first, container[0]);
+        Assert.AreSame(last, container[1]);
+        Assert.AreSame(container, first.Parent);
+        Assert.AreSame(container, last.Parent);
+        Assert.IsNull(middleBlank.Parent);
+        Assert.IsNull(trailingBlank.Parent);
+    }
+
+    [Test]
     public void BlockCanBeRemovedAndReplaced()
     {
         var root = new MockContainerBlock();

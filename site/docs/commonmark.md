@@ -58,6 +58,8 @@ Second line (backslash above)
 
 ## Emphasis and strong emphasis
 
+When matching `*` and `_`, the CommonMark multiple-of-three rule counts the original delimiter runs, even if some characters have already been matched.
+
 ```markdown
 *italic text* or _italic text_
 **bold text** or __bold text__
@@ -120,6 +122,14 @@ Use the `Markdown.ToHtml()` method.
 
 Use the `Markdown.ToHtml()` method.
 
+If the code starts or ends with a backtick, use a longer delimiter and pad both ends with a space.
+
+```markdown
+`` `name ``
+```
+
+The code above starts with a literal backtick. Markdown removes one space from each end when both are present, unless the span contains only spaces. `Markdown.Normalize` keeps the padding needed to preserve the code.
+
 ### Fenced code blocks
 
 Use triple backticks or triple tildes, optionally with a language identifier:
@@ -143,6 +153,8 @@ print("Hello, world!")
 Indent each line by four columns. Tabs advance to the next four-column tab
 stop. If indentation consumes only part of a tab, the rest becomes spaces.
 A tab at the start of the code itself stays a literal tab.
+Trailing lines containing only spaces or tabs are not part of the code block.
+Other whitespace, such as a nonbreaking space, remains part of the code.
 
 ```markdown
     var x = 42;

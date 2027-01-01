@@ -8,6 +8,7 @@ public class TestPlainText
     [TestCase(/* markdownText: */ "foo\nbar", /* expected: */ "foo\nbar\n")]
     [TestCase(/* markdownText: */ "*foo\nbar*", /* expected: */ "foo\nbar\n")]
     [TestCase(/* markdownText: */ "[foo\nbar](http://example.com)", /* expected: */ "foo\nbar\n")]
+    [TestCase(/* markdownText: */ "[foo\n](http://example.com)bar", /* expected: */ "foo\nbar\n")]
     [TestCase(/* markdownText: */ "<http://foo.bar.baz>", /* expected: */ "http://foo.bar.baz\n")]
     [TestCase(/* markdownText: */ "# foo bar", /* expected: */ "foo bar\n")]
     [TestCase(/* markdownText: */ "# foo\nbar", /* expected: */ "foo\nbar\n")]

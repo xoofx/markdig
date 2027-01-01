@@ -18,6 +18,8 @@ This extension converts image links (`![...](url)`) pointing to known media serv
 | Yandex | `music.yandex.ru/album/.../track/...` |
 | Odnoklassniki | `ok.ru/video/...` |
 
+The start time of a YouTube link (`t=100`, `t=100s` or `t=1m40s`) is passed to the player in seconds.
+
 ## Syntax
 
 Use standard Markdown image syntax with a media URL:

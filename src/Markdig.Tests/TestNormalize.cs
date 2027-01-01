@@ -517,10 +517,14 @@ line3");
    bar");
     }
 
-    [Test, Ignore("Not sure this is the correct normalize for this one. Need to check the specs")]
+    [Test]
     public void ListUnorderedLooseTop()
     {
         AssertNormalizeNoTrim(@"* foo
+  * bar
+  
+  baz", @"* foo
+  
   * bar
   
   baz", options: new NormalizeOptions() { ListItemCharacter = '*' });
@@ -643,6 +647,16 @@ asdf
         AssertNormalizeNoTrim(@"This has a ``` ``Hello`World()` ``` in it");
     }
 
+    [TestCase("`` `code ``")]
+    [TestCase("`` code` ``")]
+    [TestCase("`  code  `")]
+    [TestCase("`  \t  `")]
+    [TestCase("`   `")]
+    public void CodeInlinePreservesPadding(string input)
+    {
+        AssertNormalizeKeepsHtml(input, input, new MarkdownPipelineBuilder().Build());
+    }
+
     [Test]
     public void EmphasisInline()
     {
@@ -695,6 +709,11 @@ asdf
     [TestCase("[a](/wiki/Foo_(bar))", "[a](/wiki/Foo_(bar))")]
     [TestCase("[a*b*][r]\n\n[r]: <>", "[a*b*][r]\n\n[r]: <>")]
     [TestCase("[r][]\n\n[r]: <p q> \"t\\\\\"", "[r][]\n\n[r]: <p q> \"t\\\\\"")]
+    [TestCase("[r]\n\n[r]: /u?b=1&amp;c=2 \"Q&amp;A\"", "[r]\n\n[r]: /u?b=1&amp;c=2 \"Q&amp;A\"")]
+    [TestCase("[r]\n\n[r]: /f&ouml; \"f&#246;\"", "[r]\n\n[r]: /f&ouml; \"f&#246;\"")]
+    [TestCase("[r]\n\n[r]: /p&#10;q \"&quot;\"", "[r]\n\n[r]: /p&#10;q \"&quot;\"")]
+    [TestCase("[r]\n\n[r]: /u\\\\&amp;copy; \"\\\"&amp;copy;\"", "[r]\n\n[r]: /u\\\\&amp;copy; \"\\\"&amp;copy;\"")]
+    [TestCase("[r]\n\n[r]: /u?b=1&c=2 \"Q&A\"", "[r]\n\n[r]: /u?b=1&c=2 \"Q&A\"")]
     public void LinkDestinationAndTitleParseBack(string markdown, string expected)
     {
         AssertNormalizeNoTrim(markdown, expected);
@@ -901,6 +920,25 @@ This is a last line";
         AssertNormalizeNoTrim("Hello from http://example.com/foo", "Hello from http://example.com/foo", new NormalizeOptions() { ExpandAutoLinks = false, });
         AssertNormalizeNoTrim("Hello from www.example.com/foo", "Hello from http://www.example.com/foo", new NormalizeOptions() { ExpandAutoLinks = false, });
         AssertNormalizeNoTrim("Hello from mailto:hello@example.com", "Hello from mailto:hello@example.com", new NormalizeOptions() { ExpandAutoLinks = false, });
+    }
+
+    [Test]
+    public void InlineMathInGfmTable()
+    {
+        const string markdown = "| $a\\|b$ | c |\n| --- | --- |";
+        var pipeline = new MarkdownPipelineBuilder().UsePipeTables(new PipeTableOptions { UseGfmRules = true }).UseMathematics().Build();
+        AssertNormalizeKeepsHtml(markdown, markdown, pipeline);
+    }
+
+    [TestCase(@"a $ x\ $ b")]
+    [TestCase("Let $x=1$ hold, **$a_b$** and [$c$](/url).")]
+    [TestCase("# The $n$ term")]
+    [TestCase("$$x^2$$ and $a \\$ b$")]
+    [TestCase("$*a*$ is not emphasis")]
+    [TestCase("| $a$ | b |\n| --- | --- |\n| 1 | $$c$$ |")]
+    public void InlineMath(string markdown)
+    {
+        AssertNormalizeKeepsHtml(markdown, markdown, new MarkdownPipelineBuilder().UsePipeTables().UseMathematics().Build());
     }
 
     [Test]
