@@ -42,7 +42,7 @@ public class AbbreviationParser : BlockParser
             return BlockState.None;
         }
 
-        if (!LinkHelper.TryParseLabel(ref slice, out string? label, out SourceSpan labelSpan))
+        if (!LinkHelper.TryParseLabel(ref slice, false, out string? label, out SourceSpan labelSpan, out string? labelKey))
         {
             return BlockState.None;
         }
@@ -57,7 +57,7 @@ public class AbbreviationParser : BlockParser
         // The label is compared with the text of the document, where the escapes are already removed
         if (label.IndexOf('\\') >= 0)
         {
-            label = HtmlHelper.Unescape(label);
+            label = HtmlHelper.Unescape(labelKey ?? label);
         }
 
         slice.Trim();

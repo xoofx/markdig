@@ -160,7 +160,7 @@ public class LinkReferenceDefinition : LeafBlock
 
         var startSpan = text.Start;
 
-        if (!LinkHelper.TryParseLinkReferenceDefinition(ref text, out string? label, out string? url, out string? title, out SourceSpan labelSpan, out SourceSpan urlSpan, out SourceSpan titleSpan))
+        if (!LinkHelper.TryParseLinkReferenceDefinition(ref text, out string? label, out string? url, out string? title, out SourceSpan labelSpan, out SourceSpan urlSpan, out SourceSpan titleSpan, out string? labelKey))
         {
             return false;
         }
@@ -172,6 +172,7 @@ public class LinkReferenceDefinition : LeafBlock
             TitleSpan = titleSpan,
             Span = new SourceSpan(startSpan, titleSpan.End > 0 ? titleSpan.End: urlSpan.End)
         };
+        LinkHelper.SetLabelKey(block, label, labelKey);
         return true;
     }
 
@@ -221,7 +222,8 @@ public class LinkReferenceDefinition : LeafBlock
             out triviaAfterTitle,
             out SourceSpan labelSpan,
             out SourceSpan urlSpan,
-            out SourceSpan titleSpan))
+            out SourceSpan titleSpan,
+            out string? labelKey))
         {
             return false;
         }
@@ -239,6 +241,7 @@ public class LinkReferenceDefinition : LeafBlock
             Span = new SourceSpan(startSpan, titleSpan.End > 0 ? titleSpan.End : urlSpan.End),
             NewLine = newLine,
         };
+        LinkHelper.SetLabelKey(block, label, labelKey);
         return true;
     }
 

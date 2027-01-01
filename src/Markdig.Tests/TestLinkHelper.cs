@@ -7,6 +7,7 @@ using System.Text;
 using Markdig.Helpers;
 using Markdig.Renderers.Roundtrip;
 using Markdig.Syntax;
+using Markdig.Syntax.Inlines;
 
 namespace Markdig.Tests;
 
@@ -261,15 +262,15 @@ public class TestLinkHelper
         Assert.AreEqual(@"]", label);
     }
 
-    // Only the backslash of an escaped bracket is removed, so different labels stay different
+    // Public labels retain the existing decoding of escaped brackets and backslashes.
     [TestCase(@"[\x]", @"\x", 1, 2)]
     [TestCase(@"[C\#]", @"C\#", 1, 3)]
-    [TestCase(@"[a\\]", @"a\\", 1, 3)]
-    [TestCase(@"[a\\\]b]", @"a\\]b", 1, 6)]
+    [TestCase(@"[a\\]", @"a\", 1, 3)]
+    [TestCase(@"[a\\\]b]", @"a\]b", 1, 6)]
     [TestCase(@"[a\  b]", @"a\ b", 1, 5)]
     [TestCase(@"[\ ]", @"\ ", 1, 2)]
     [TestCase(@"[a\   ]", @"a\ ", 1, 3)]
-    [TestCase(@"[a\\ ]", @"a\\", 1, 3)]
+    [TestCase(@"[a\\ ]", @"a\", 1, 3)]
     public void TestLabelKeepsBackslashes(string text, string expectedLabel, int start, int end)
     {
         Assert.True(LinkHelper.TryParseLabel(new StringSlice(text), out string label, out SourceSpan labelSpan));
@@ -317,6 +318,35 @@ public class TestLinkHelper
                 Assert.AreEqual(expected, html);
             }
         }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void PublicLabelsKeepEscapedBackslashesButMatchingUsesTheSource(bool trackTrivia)
+    {
+        const string input = @"[one][a\\b] [two][a\b]
+
+[a\\b]: /double
+[a\b]: /single";
+        var pipeline = new MarkdownPipelineBuilder { TrackTrivia = trackTrivia }.Build();
+        var document = Markdown.Parse(input, pipeline);
+        var links = document.Descendants<LinkInline>().ToArray();
+        CollectionAssert.AreEqual(new[] { "/double", "/single" }, links.Select(link => link.Url));
+        Assert.AreEqual(@"a\b", links[0].Label);
+        Assert.AreEqual(@"a\b", links[0].Reference.Label);
+        Assert.True(document.TryGetLinkReferenceDefinition(@"a\b", out var definition));
+        Assert.AreSame(links[0].Reference, definition);
+        var normalized = Markdown.Normalize(input, pipeline: pipeline);
+        Assert.AreEqual(document.ToHtml(pipeline), Markdown.ToHtml(normalized, pipeline));
+    }
+
+    [TestCase(@"# C:\dir", @"[C:\\dir]", "#cdir")]
+    [TestCase(@"# C\#", @"[C\#]", "#c")]
+    public void HeadingReferencesWithEscapedLabels(string heading, string reference, string target)
+    {
+        var pipeline = new MarkdownPipelineBuilder().UseAutoIdentifiers().Build();
+        string html = Markdown.ToHtml(heading + "\n\n" + reference, pipeline);
+        StringAssert.Contains($"href=\"{target}\"", html);
     }
 
     [Test]

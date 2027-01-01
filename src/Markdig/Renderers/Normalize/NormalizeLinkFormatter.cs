@@ -5,6 +5,7 @@
 using System.Text;
 
 using Markdig.Helpers;
+using Markdig.Syntax;
 
 namespace Markdig.Renderers.Normalize;
 
@@ -92,10 +93,10 @@ internal static class NormalizeLinkFormatter
     }
 
     /// <summary>
-    /// Formats the label of a link, a definition or a footnote. A label keeps its escapes when parsed, except
-    /// for the backslash of an escaped bracket.
+    /// Restore the spelling used for matching, including doubled backslashes and escaped brackets.
     /// </summary>
-    public static string? FormatLabel(string? label) => label?.Replace("[", "\\[").Replace("]", "\\]");
+    public static string? FormatLabel(MarkdownObject node, string? label) =>
+        (LinkHelper.GetLabelKey(node, label) ?? label)?.Replace("[", "\\[").Replace("]", "\\]");
 
     /// <summary>
     /// Formats a link title enclosed in double quotes.

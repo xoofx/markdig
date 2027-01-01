@@ -1220,6 +1220,16 @@ public static class LinkHelper
         out SourceSpan labelSpan,
         out SourceSpan urlSpan,
         out SourceSpan titleSpan) where T : ICharIterator
+        => TryParseLinkReferenceDefinition(ref text, out label, out url, out title, out labelSpan, out urlSpan, out titleSpan, out _);
+
+    internal static bool TryParseLinkReferenceDefinition<T>(ref T text,
+        out string? label,
+        out string? url,
+        out string? title,
+        out SourceSpan labelSpan,
+        out SourceSpan urlSpan,
+        out SourceSpan titleSpan,
+        out string? labelKey) where T : ICharIterator
     {
         url = null;
         title = null;
@@ -1227,7 +1237,7 @@ public static class LinkHelper
         urlSpan = SourceSpan.Empty;
         titleSpan = SourceSpan.Empty;
 
-        if (!TryParseLabel(ref text, out label, out labelSpan))
+        if (!TryParseLabel(ref text, false, out label, out labelSpan, out labelKey))
         {
             return false;
         }
@@ -1385,6 +1395,30 @@ public static class LinkHelper
         out SourceSpan labelSpan,
         out SourceSpan urlSpan,
         out SourceSpan titleSpan) where T : ICharIterator
+        => TryParseLinkReferenceDefinitionTrivia(ref text, out triviaBeforeLabel, out label, out labelWithTrivia,
+            out triviaBeforeUrl, out url, out unescapedUrl, out urlHasPointyBrackets, out triviaBeforeTitle,
+            out title, out unescapedTitle, out titleEnclosingCharacter, out newLine, out triviaAfterTitle,
+            out labelSpan, out urlSpan, out titleSpan, out _);
+
+    internal static bool TryParseLinkReferenceDefinitionTrivia<T>(
+        ref T text,
+        out SourceSpan triviaBeforeLabel,
+        out string? label,
+        out SourceSpan labelWithTrivia,
+        out SourceSpan triviaBeforeUrl, // can contain newline
+        out string? url,
+        out SourceSpan unescapedUrl,
+        out bool urlHasPointyBrackets,
+        out SourceSpan triviaBeforeTitle, // can contain newline
+        out string? title, // can contain non-consecutive newlines
+        out SourceSpan unescapedTitle,
+        out char titleEnclosingCharacter,
+        out NewLine newLine,
+        out SourceSpan triviaAfterTitle,
+        out SourceSpan labelSpan,
+        out SourceSpan urlSpan,
+        out SourceSpan titleSpan,
+        out string? labelKey) where T : ICharIterator
     {
         labelWithTrivia = SourceSpan.Empty;
         triviaBeforeUrl = SourceSpan.Empty;
@@ -1405,7 +1439,7 @@ public static class LinkHelper
         titleEnclosingCharacter = '\0';
 
         labelWithTrivia.Start = text.Start + 1; // skip opening [
-        if (!TryParseLabelTrivia(ref text, out label, out labelSpan))
+        if (!TryParseLabel(ref text, false, out label, out labelSpan, out labelKey))
         {
             return false;
         }
@@ -1599,8 +1633,19 @@ public static class LinkHelper
     /// Attempts to parse label t.
     /// </summary>
     public static bool TryParseLabel<T>(ref T lines, bool allowEmpty, [NotNullWhen(true)] out string? label, out SourceSpan labelSpan) where T : ICharIterator
+        => TryParseLabel(ref lines, allowEmpty, out label, out labelSpan, out _);
+
+    /// <summary>
+    /// Attempts to parse label trivia t.
+    /// </summary>
+    public static bool TryParseLabelTrivia<T>(ref T lines, bool allowEmpty, out string? label, out SourceSpan labelSpan) where T : ICharIterator
+        => TryParseLabel(ref lines, allowEmpty, out label, out labelSpan, out _);
+
+    internal static bool TryParseLabel<T>(ref T lines, bool allowEmpty, [NotNullWhen(true)] out string? label,
+        out SourceSpan labelSpan, out string? labelKey) where T : ICharIterator
     {
         label = null;
+        labelKey = null;
         char c = lines.CurrentChar;
         labelSpan = SourceSpan.Empty;
         if (c != '[')
@@ -1616,6 +1661,7 @@ public static class LinkHelper
         bool previousWhitespace = true;
         bool hasNonWhiteSpace = false;
         bool endsWithBackslashAndSpace = false;
+        bool hasEscapedBackslash = false;
         while (true)
         {
             c = lines.NextChar();
@@ -1685,6 +1731,7 @@ public static class LinkHelper
                 if (hasEscape && c != '[' && c != ']')
                 {
                     buffer.Append('\\');
+                    hasEscapedBackslash |= c == '\\';
                     hasNonWhiteSpace = true;
                 }
 
@@ -1711,131 +1758,27 @@ public static class LinkHelper
         return false;
 
     ReturnValid:
+        // Preserve the public decoding of escaped backslashes, but keep the spelling for matching.
         label = buffer.ToString();
+        if (hasEscapedBackslash)
+        {
+            labelKey = label;
+            label = label.Replace(@"\\", @"\");
+        }
         return true;
     }
 
-    /// <summary>
-    /// Attempts to parse label trivia t.
-    /// </summary>
-    public static bool TryParseLabelTrivia<T>(ref T lines, bool allowEmpty, out string? label, out SourceSpan labelSpan) where T : ICharIterator
+    private static readonly object SourceLabelKey = new();
+
+    // Only labels containing doubled backslashes need extra storage. Ignore stale spelling after AST edits.
+    internal static void SetLabelKey(MarkdownObject node, string? label, string? key)
     {
-        label = null;
-        char c = lines.CurrentChar;
-        labelSpan = SourceSpan.Empty;
-        if (c != '[')
+        if (key is not null && label is not null)
         {
-            return false;
+            node.SetData(SourceLabelKey, new KeyValuePair<string, string>(key, label));
         }
-        var buffer = new ValueStringBuilder(stackalloc char[ValueStringBuilder.StackallocThreshold]);
-
-        var startLabel = -1;
-        var endLabel = -1;
-
-        bool hasEscape = false;
-        bool previousWhitespace = true;
-        bool hasNonWhiteSpace = false;
-        bool endsWithBackslashAndSpace = false;
-        while (true)
-        {
-            c = lines.NextChar();
-            if (c == '\0')
-            {
-                break;
-            }
-
-            if (!hasEscape)
-            {
-                if (c == '[')
-                {
-                    break;
-                }
-
-                if (c == ']')
-                {
-                    lines.SkipChar(); // Skip ]
-                    if (allowEmpty || hasNonWhiteSpace)
-                    {
-                        // Remove trailing spaces, except after a lone backslash: it would escape the closing bracket
-                        // when the label is written back
-                        for (int i = buffer.Length - 1; i >= 0 && !endsWithBackslashAndSpace; i--)
-                        {
-                            if (!buffer[i].IsWhitespace())
-                            {
-                                break;
-                            }
-                            buffer.Length = i;
-                            endLabel--;
-                        }
-
-                        // Only valid if buffer is less than 1000 characters
-                        if (buffer.Length <= 999)
-                        {
-                            labelSpan.Start = startLabel;
-                            labelSpan.End = endLabel;
-                            if (labelSpan.Start > labelSpan.End)
-                            {
-                                labelSpan = SourceSpan.Empty;
-                            }
-                            goto ReturnValid;
-                        }
-                    }
-                    break;
-                }
-            }
-
-            var isWhitespace = c.IsWhitespace();
-
-
-            if (!hasEscape && c == '\\')
-            {
-                if (startLabel < 0)
-                {
-                    startLabel = lines.Start;
-                }
-                hasEscape = true;
-            }
-            else
-            {
-                // Labels are compared as written: only the backslash of an escaped bracket is removed
-                if (hasEscape && c != '[' && c != ']')
-                {
-                    buffer.Append('\\');
-                    hasNonWhiteSpace = true;
-                }
-
-                if (!previousWhitespace || !isWhitespace)
-                {
-                    endsWithBackslashAndSpace = hasEscape && isWhitespace;
-                    if (startLabel < 0)
-                    {
-                        startLabel = lines.Start;
-                    }
-                    endLabel = lines.Start;
-                    if (isWhitespace)
-                    {
-                        // Replace any whitespace by a single ' '
-                        buffer.Append(' ');
-                    }
-                    else
-                    {
-                        buffer.Append(c);
-                    }
-                    if (!isWhitespace)
-                    {
-                        hasNonWhiteSpace = true;
-                    }
-                }
-                hasEscape = false;
-            }
-            previousWhitespace = isWhitespace;
-        }
-
-        buffer.Dispose();
-        return false;
-
-    ReturnValid:
-        label = buffer.ToString();
-        return true;
     }
+
+    internal static string? GetLabelKey(MarkdownObject node, string? label) =>
+        node.GetData(SourceLabelKey) is KeyValuePair<string, string> saved && saved.Value == label ? saved.Key : null;
 }

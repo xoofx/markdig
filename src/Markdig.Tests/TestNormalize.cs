@@ -244,6 +244,7 @@ public class TestNormalize
         "A[^a] B[^b] A again[^a]\n\n[^a]: First\n    \n    ```\n    code\n    ```\n\n[^b]: Second\n    \n    with more")]
     [TestCase("Text[^1]\n\n[^1]: - item", "Text[^1]\n\n[^1]: \n    - item")]
     [TestCase("[foo]: /url\n\nSee [foo] and[^1].\n\n[^1]: Note", "[foo]: /url\n\nSee [foo] and[^1].\n\n[^1]: Note")]
+    [TestCase("Text[^a\\\\b]\n\n[^a\\\\b]: Note", "Text[^a\\\\b]\n\n[^a\\\\b]: Note")]
     [TestCase("Text[^a\\[\\_]\n\n[^a\\[\\_]: Note", "Text[^a\\[\\_]\n\n[^a\\[\\_]: Note")]
     public void Footnotes(string input, string expected)
     {
@@ -729,6 +730,22 @@ asdf
     {
         AssertNormalizeNoTrim(markdown, expected);
         AssertLinksParseBack(markdown);
+    }
+
+    [TestCase("[a\\\\b] [a\\b]\n\n[a\\b]: /single\n[a\\\\b]: /double")]
+    [TestCase("[one][a\\b] [two][a\\\\b]\n\n[a\\b]: /single\n[a\\\\b]: /double")]
+    public void DistinctReferenceSpellingsKeepTheirTargets(string input)
+    {
+        AssertNormalizeKeepsHtml(input, null, new MarkdownPipelineBuilder().Build());
+    }
+
+    [TestCase("[C\\#`]")]
+    [TestCase("[C\\#`][]")]
+    [TestCase("![C\\#`]")]
+    public void EscapedReferenceWithAnUnmatchedBacktick(string reference)
+    {
+        var input = reference + "\n\n[C\\#`]: /x";
+        AssertNormalizeKeepsHtml(input, input, new MarkdownPipelineBuilder().Build());
     }
 
     // More than 32 nested parentheses need angle brackets or escaped parentheses
