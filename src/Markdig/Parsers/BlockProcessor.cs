@@ -85,14 +85,13 @@ public class BlockProcessor
     /// <summary>
     /// Gets the next block in a <see cref="BlockParser.TryContinue"/>.
     /// </summary>
-    public Block? NextContinue
+    public Block? NextContinue => PeekContinue(1);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal Block? PeekContinue(int offset)
     {
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get
-        {
-            int index = currentStackIndex + 1;
-            return index < OpenedBlocks.Count ? OpenedBlocks[index].Block : null;
-        }
+        int index = currentStackIndex + offset;
+        return index < OpenedBlocks.Count ? OpenedBlocks[index].Block : null;
     }
 
     /// <summary>

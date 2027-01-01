@@ -59,7 +59,17 @@ This has a :custom-span[styled word]{.highlight} in it.
 
 ## Nesting
 
-Containers can be nested using more colons:
+A closing fence closes the innermost matching container, so containers can nest even when they use the same number of colons. A fence inside a list item or blockquote must keep the item's indentation or the quote's `>` prefix. A fence outside that prefix can close the outer container:
+
+```markdown
+::: outer
+::: inner
+Nested content.
+:::
+:::
+```
+
+Using more colons on the outer container is also valid:
 
 ```markdown
 :::: outer

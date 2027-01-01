@@ -232,6 +232,7 @@ public class TestNormalize
     [TestCase(":::\n:::", ":::\n:::")]
     [TestCase("::: note\nHello", "::: note\nHello\n:::")]
     [TestCase(":::: outer arg1 arg2\n::: inner\nText ::inline::\n:::\n::::", ":::: outer arg1 arg2\n::: inner\nText ::inline::\n:::\n::::")]
+    [TestCase("::: outer\n::: inner\nText\n:::\n:::", "::: outer\n::: inner\nText\n:::\n:::")]
     [TestCase("- item\n\n  ::: note\n  > quote\n  :::\n- next", "- item\n  \n  ::: note\n  > quote\n  :::\n\n- next")]
     public void CustomContainer(string input, string expected)
     {
