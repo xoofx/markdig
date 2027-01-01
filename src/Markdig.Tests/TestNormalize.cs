@@ -364,6 +364,16 @@ line3");
         AssertNormalizeNoTrim("- > p");
     }
 
+    [TestCase("- > a\n  > \n  > b")]
+    [TestCase("1. > a\n   > \n   > b\n2. c")]
+    [TestCase("- > > a\n  > > \n  > > b")]
+    [TestCase("- > a\n- b\n  - > c\n    > \n    > d\n  - e")]
+    [TestCase("> - a\n> - > b\n>   > \n>   > c\n> - d")]
+    public void QuoteInTightListKeepsItsParagraphs(string markdown)
+    {
+        AssertNormalizeNoTrim(markdown);
+    }
+
     [TestCase("- >", "- > ")]
     [TestCase("1. >", "1. > ")]
     [TestCase("- >\n- a", "- > \n- a")]

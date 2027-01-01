@@ -19,6 +19,9 @@ public class QuoteBlockRenderer : NormalizeObjectRenderer<QuoteBlock>
     {
         var quoteIndent = renderer.Options.SpaceAfterQuoteBlock ? obj.QuoteChar + " " : obj.QuoteChar.ToString();
         renderer.PushIndent(quoteIndent);
+        // The paragraphs of a quote are always separated, even when the quote is in a tight list
+        var compact = renderer.CompactParagraph;
+        renderer.CompactParagraph = false;
         if (obj.Count == 0)
         {
             // Emit the quote prefix and any pending list marker even without children.
@@ -28,6 +31,7 @@ public class QuoteBlockRenderer : NormalizeObjectRenderer<QuoteBlock>
         {
             renderer.WriteChildren(obj);
         }
+        renderer.CompactParagraph = compact;
         renderer.PopIndent();
 
         renderer.FinishBlock(true);
