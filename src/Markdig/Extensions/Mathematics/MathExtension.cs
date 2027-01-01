@@ -3,6 +3,7 @@
 // See the license.txt file in the project root for more information.
 
 using Markdig.Renderers;
+using Markdig.Renderers.Normalize;
 
 namespace Markdig.Extensions.Mathematics;
 
@@ -46,6 +47,11 @@ public class MathExtension : IMarkdownExtension
             {
                 htmlRenderer.ObjectRenderers.Insert(0, new HtmlMathBlockRenderer());
             }
+        }
+
+        if (renderer is NormalizeRenderer normalizeRenderer)
+        {
+            normalizeRenderer.ObjectRenderers.AddIfNotAlready<NormalizeMathInlineRenderer>();
         }
     }
 }

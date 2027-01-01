@@ -47,7 +47,7 @@ public class FootnoteParser : BlockParser
 
         var saved = processor.Column;
         int start = processor.Start;
-        if (!LinkHelper.TryParseLabel(ref processor.Line, false, out string? label, out SourceSpan labelSpan) || !label.StartsWith("^") || processor.CurrentChar != ':')
+        if (!LinkHelper.TryParseLabel(ref processor.Line, false, out string? label, out SourceSpan labelSpan, out string? labelKey) || !label.StartsWith("^") || processor.CurrentChar != ':')
         {
             processor.GoToColumn(saved);
             return BlockState.None;
@@ -87,6 +87,8 @@ public class FootnoteParser : BlockParser
             LabelSpan = labelSpan,
             Label = label
         };
+        LinkHelper.SetLabelKey(footnote, label, labelKey);
+        LinkHelper.SetLabelKey(linkRef, label, labelKey);
         processor.Document.SetLinkReferenceDefinition(footnote.Label, linkRef, true);
         processor.NewBlocks.Push(footnote);
         return BlockState.Continue;
@@ -155,9 +157,7 @@ public class FootnoteParser : BlockParser
                 var left = (Footnote)leftObj;
                 var right = (Footnote)rightObj;
 
-                return left.Order >= 0 && right.Order >= 0
-                    ? left.Order.CompareTo(right.Order)
-                    : 0;
+                return left.Order.CompareTo(right.Order);
             });
 
         int linkIndex = 0;

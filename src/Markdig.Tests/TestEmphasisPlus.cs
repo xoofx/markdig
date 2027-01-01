@@ -40,6 +40,24 @@ public partial class TestEmphasisPlus
         TestParser.TestSpec("a-_b_", "<p>a-<em>b</em></p>", "");
     }
 
+    [TestCase("*a***a*", "<p><em>a</em>*<em>a</em></p>")]
+    [TestCase("***a*a*a", "<p>*<em><em>a</em>a</em>a</p>")]
+    [TestCase("**a*(*]", "<p>*<em>a</em>(*]</p>")]
+    [TestCase("#_>_a__", "<p>#_&gt;<em>a</em>_</p>")]
+    public void MultipleOfThreeRuleUsesTheLengthOfTheWholeRun(string markdown, string expected)
+    {
+        TestParser.TestSpec(markdown, expected, "");
+    }
+
+    [TestCase("x ~a~~~a~", "<p>x <sub>a</sub>~~a~</p>")]
+    [TestCase("x ^a^^^a^", "<p>x <sup>a</sup>^^a^</p>")]
+    [TestCase("x ++a++++++a++", "<p>x <ins>a</ins>++++a++</p>")]
+    [TestCase("x ==a======a==", "<p>x <mark>a</mark>====a==</p>")]
+    public void ExtraDelimitersKeepTheirExistingMatchingRules(string markdown, string expected)
+    {
+        TestParser.TestSpec(markdown, expected, "advanced");
+    }
+
     [Test]
     public void RecognizeSupplementaryChars()
     {

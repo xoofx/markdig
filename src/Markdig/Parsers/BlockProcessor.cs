@@ -85,14 +85,13 @@ public class BlockProcessor
     /// <summary>
     /// Gets the next block in a <see cref="BlockParser.TryContinue"/>.
     /// </summary>
-    public Block? NextContinue
+    public Block? NextContinue => PeekContinue(1);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal Block? PeekContinue(int offset)
     {
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get
-        {
-            int index = currentStackIndex + 1;
-            return index < OpenedBlocks.Count ? OpenedBlocks[index].Block : null;
-        }
+        int index = currentStackIndex + offset;
+        return index < OpenedBlocks.Count ? OpenedBlocks[index].Block : null;
     }
 
     /// <summary>
@@ -633,8 +632,13 @@ public class BlockProcessor
                     }
                     else
                     {
-                        // attach multiple lines after to the root most parent ContainerBlock
-                        var rootMostContainerBlock = Block.FindRootMostContainerParent(block);
+                        // attach multiple lines after to the root most parent ContainerBlock that is
+                        // closed too: a block that stays open can still get content after these lines
+                        var rootMostContainerBlock = block;
+                        for (int j = i - 1; j >= 1 && (force || !OpenedBlocks[j].Block.IsOpen); j--)
+                        {
+                            rootMostContainerBlock = OpenedBlocks[j].Block;
+                        }
                         rootMostContainerBlock.LinesAfter ??= new List<StringSlice>();
                         var linesBefore = TakeLinesBefore();
                         if (linesBefore != null)

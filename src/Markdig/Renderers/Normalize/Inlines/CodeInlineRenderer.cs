@@ -38,12 +38,19 @@ public class CodeInlineRenderer : NormalizeObjectRenderer<CodeInline>
         renderer.Write(obj.Delimiter, delimiterCount + 1);
         if (content.Length != 0)
         {
-            if (content[0] == obj.Delimiter)
+            // Parsing strips one space from each end only when both are present
+            // and the content is not entirely spaces.
+            var first = content[0];
+            var last = content[content.Length - 1];
+            bool needsPadding = first == obj.Delimiter || last == obj.Delimiter ||
+                                (first == ' ' && last == ' ' && !content.AsSpan().Trim(' ').IsEmpty);
+
+            if (needsPadding)
             {
                 renderer.Write(' ');
             }
             renderer.Write(content);
-            if (content[content.Length - 1] == obj.Delimiter)
+            if (needsPadding)
             {
                 renderer.Write(' ');
             }

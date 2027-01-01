@@ -232,6 +232,7 @@ public class TestNormalize
     [TestCase(":::\n:::", ":::\n:::")]
     [TestCase("::: note\nHello", "::: note\nHello\n:::")]
     [TestCase(":::: outer arg1 arg2\n::: inner\nText ::inline::\n:::\n::::", ":::: outer arg1 arg2\n::: inner\nText ::inline::\n:::\n::::")]
+    [TestCase("::: outer\n::: inner\nText\n:::\n:::", "::: outer\n::: inner\nText\n:::\n:::")]
     [TestCase("- item\n\n  ::: note\n  > quote\n  :::\n- next", "- item\n  \n  ::: note\n  > quote\n  :::\n\n- next")]
     public void CustomContainer(string input, string expected)
     {
@@ -244,6 +245,8 @@ public class TestNormalize
         "A[^a] B[^b] A again[^a]\n\n[^a]: First\n    \n    ```\n    code\n    ```\n\n[^b]: Second\n    \n    with more")]
     [TestCase("Text[^1]\n\n[^1]: - item", "Text[^1]\n\n[^1]: \n    - item")]
     [TestCase("[foo]: /url\n\nSee [foo] and[^1].\n\n[^1]: Note", "[foo]: /url\n\nSee [foo] and[^1].\n\n[^1]: Note")]
+    [TestCase("Text[^a\\\\b]\n\n[^a\\\\b]: Note", "Text[^a\\\\b]\n\n[^a\\\\b]: Note")]
+    [TestCase("Text[^a\\[\\_]\n\n[^a\\[\\_]: Note", "Text[^a\\[\\_]\n\n[^a\\[\\_]: Note")]
     public void Footnotes(string input, string expected)
     {
         AssertNormalizeKeepsHtml(input, expected, new MarkdownPipelineBuilder().UseFootnotes().Build());
@@ -516,10 +519,14 @@ line3");
    bar");
     }
 
-    [Test, Ignore("Not sure this is the correct normalize for this one. Need to check the specs")]
+    [Test]
     public void ListUnorderedLooseTop()
     {
         AssertNormalizeNoTrim(@"* foo
+  * bar
+  
+  baz", @"* foo
+  
   * bar
   
   baz", options: new NormalizeOptions() { ListItemCharacter = '*' });
@@ -642,6 +649,16 @@ asdf
         AssertNormalizeNoTrim(@"This has a ``` ``Hello`World()` ``` in it");
     }
 
+    [TestCase("`` `code ``")]
+    [TestCase("`` code` ``")]
+    [TestCase("`  code  `")]
+    [TestCase("`  \t  `")]
+    [TestCase("`   `")]
+    public void CodeInlinePreservesPadding(string input)
+    {
+        AssertNormalizeKeepsHtml(input, input, new MarkdownPipelineBuilder().Build());
+    }
+
     [Test]
     public void EmphasisInline()
     {
@@ -694,10 +711,42 @@ asdf
     [TestCase("[a](/wiki/Foo_(bar))", "[a](/wiki/Foo_(bar))")]
     [TestCase("[a*b*][r]\n\n[r]: <>", "[a*b*][r]\n\n[r]: <>")]
     [TestCase("[r][]\n\n[r]: <p q> \"t\\\\\"", "[r][]\n\n[r]: <p q> \"t\\\\\"")]
+    [TestCase("[r]\n\n[r]: /u?b=1&amp;c=2 \"Q&amp;A\"", "[r]\n\n[r]: /u?b=1&amp;c=2 \"Q&amp;A\"")]
+    [TestCase("[r]\n\n[r]: /f&ouml; \"f&#246;\"", "[r]\n\n[r]: /f&ouml; \"f&#246;\"")]
+    [TestCase("[r]\n\n[r]: /p&#10;q \"&quot;\"", "[r]\n\n[r]: /p&#10;q \"&quot;\"")]
+    [TestCase("[r]\n\n[r]: /u\\\\&amp;copy; \"\\\"&amp;copy;\"", "[r]\n\n[r]: /u\\\\&amp;copy; \"\\\"&amp;copy;\"")]
+    [TestCase("[r]\n\n[r]: /u?b=1&c=2 \"Q&A\"", "[r]\n\n[r]: /u?b=1&c=2 \"Q&A\"")]
     public void LinkDestinationAndTitleParseBack(string markdown, string expected)
     {
         AssertNormalizeNoTrim(markdown, expected);
         AssertLinksParseBack(markdown);
+    }
+
+    // Labels are matched as written, so they keep their escapes
+    [TestCase("[x][C\\#]\n\n[C\\#]: /u", "[x][C\\#]\n\n[C\\#]: /u")]
+    [TestCase("[x][a\\\\]\n\n[a\\\\]: /u", "[x][a\\\\]\n\n[a\\\\]: /u")]
+    [TestCase("[x][a\\[\\]\\*]\n\n[a\\[\\]\\*]: /u", "[x][a\\[\\]\\*]\n\n[a\\[\\]\\*]: /u")]
+    [TestCase("[x][a\\ ]\n\n[a\\  ]: /u", "[x][a\\ ]\n\n[a\\ ]: /u")]
+    public void LinkLabelParsesBack(string markdown, string expected)
+    {
+        AssertNormalizeNoTrim(markdown, expected);
+        AssertLinksParseBack(markdown);
+    }
+
+    [TestCase("[a\\\\b] [a\\b]\n\n[a\\b]: /single\n[a\\\\b]: /double")]
+    [TestCase("[one][a\\b] [two][a\\\\b]\n\n[a\\b]: /single\n[a\\\\b]: /double")]
+    public void DistinctReferenceSpellingsKeepTheirTargets(string input)
+    {
+        AssertNormalizeKeepsHtml(input, null, new MarkdownPipelineBuilder().Build());
+    }
+
+    [TestCase("[C\\#`]")]
+    [TestCase("[C\\#`][]")]
+    [TestCase("![C\\#`]")]
+    public void EscapedReferenceWithAnUnmatchedBacktick(string reference)
+    {
+        var input = reference + "\n\n[C\\#`]: /x";
+        AssertNormalizeKeepsHtml(input, input, new MarkdownPipelineBuilder().Build());
     }
 
     // More than 32 nested parentheses need angle brackets or escaped parentheses
@@ -889,6 +938,25 @@ This is a last line";
         AssertNormalizeNoTrim("Hello from http://example.com/foo", "Hello from http://example.com/foo", new NormalizeOptions() { ExpandAutoLinks = false, });
         AssertNormalizeNoTrim("Hello from www.example.com/foo", "Hello from http://www.example.com/foo", new NormalizeOptions() { ExpandAutoLinks = false, });
         AssertNormalizeNoTrim("Hello from mailto:hello@example.com", "Hello from mailto:hello@example.com", new NormalizeOptions() { ExpandAutoLinks = false, });
+    }
+
+    [Test]
+    public void InlineMathInGfmTable()
+    {
+        const string markdown = "| $a\\|b$ | c |\n| --- | --- |";
+        var pipeline = new MarkdownPipelineBuilder().UsePipeTables(new PipeTableOptions { UseGfmRules = true }).UseMathematics().Build();
+        AssertNormalizeKeepsHtml(markdown, markdown, pipeline);
+    }
+
+    [TestCase(@"a $ x\ $ b")]
+    [TestCase("Let $x=1$ hold, **$a_b$** and [$c$](/url).")]
+    [TestCase("# The $n$ term")]
+    [TestCase("$$x^2$$ and $a \\$ b$")]
+    [TestCase("$*a*$ is not emphasis")]
+    [TestCase("| $a$ | b |\n| --- | --- |\n| 1 | $$c$$ |")]
+    public void InlineMath(string markdown)
+    {
+        AssertNormalizeKeepsHtml(markdown, markdown, new MarkdownPipelineBuilder().UsePipeTables().UseMathematics().Build());
     }
 
     [Test]

@@ -36,7 +36,18 @@ This is a warning container. You can put **any Markdown** content here.
 </div>
 ```
 
-The text after `:::` becomes the CSS class of the `<div>`.
+By default, only the first word after `:::` (`CustomContainer.Info`) becomes a CSS class. The remaining text is available as `CustomContainer.Arguments`.
+
+Enable `RenderArgumentsAsClasses` to append space- or tab-separated arguments as classes in source order, skipping duplicates. For example, `::: warning large warning` then produces `<div class="warning large">`.
+
+```csharp
+using Markdig.Extensions.CustomContainers;
+
+var pipeline = new MarkdownPipelineBuilder()
+    .UseAdvancedExtensions()
+    .UseCustomContainers(new CustomContainerOptions { RenderArgumentsAsClasses = true })
+    .Build();
+```
 
 ## Inline containers
 
@@ -48,7 +59,17 @@ This has a :custom-span[styled word]{.highlight} in it.
 
 ## Nesting
 
-Containers can be nested using more colons:
+A closing fence closes the innermost matching container, so containers can nest even when they use the same number of colons. A fence inside a list item or blockquote must keep the item's indentation or the quote's `>` prefix. A fence outside that prefix can close the outer container:
+
+```markdown
+::: outer
+::: inner
+Nested content.
+:::
+:::
+```
+
+Using more colons on the outer container is also valid:
 
 ```markdown
 :::: outer

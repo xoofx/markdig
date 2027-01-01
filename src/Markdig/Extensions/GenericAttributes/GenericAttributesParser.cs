@@ -141,7 +141,7 @@ public class GenericAttributesParser : InlineParser
                     c = line.NextChar();
                 }
                 var end = line.Start - 1;
-                if (end == start)
+                if (end < start)
                 {
                     break;
                 }

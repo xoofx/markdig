@@ -29,6 +29,7 @@ See [Getting Started](#getting-started).
 ```
 
 With the default `AutoLink` option, `[Getting Started]` also links to the heading.
+Heading references still use the decoded label: `[C:\\dir]` links to `# C:\dir`. A backslash before `#` stays in the label, so `[C\#]` links to `# C\#`, but `[C#]` does not.
 These implicit heading references do not resolve inside another still-open link or
 image bracket. For example, `[Read [Getting Started]](/guide)` links the entire
 label `Read [Getting Started]` to `/guide`. Explicit reference definitions such as
