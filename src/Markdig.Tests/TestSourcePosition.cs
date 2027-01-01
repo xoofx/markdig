@@ -857,6 +857,35 @@ literal      ( 5, 3) 24-24", "gridtables");
     }
 
     [Test]
+    public void TestInvalidGridTable()
+    {
+        //     01 2 3456 78 9
+        Check("0\n\n+-+\na\n\nb", @"
+paragraph    ( 0, 0)  0-0
+literal      ( 0, 0)  0-0
+paragraph    ( 2, 0)  3-7
+literal      ( 2, 0)  3-5
+linebreak    ( 2, 3)  6-6
+literal      ( 3, 0)  7-7
+paragraph    ( 5, 0) 10-10
+literal      ( 5, 0) 10-10
+", "gridtables");
+    }
+
+    [Test]
+    public void TestInvalidGridTableInQuote()
+    {
+        //     01 2345 6789A
+        Check("0\n\n> +-+", @"
+paragraph    ( 0, 0)  0-0
+literal      ( 0, 0)  0-0
+quote        ( 2, 0)  3-7
+paragraph    ( 2, 2)  5-7
+literal      ( 2, 2)  5-7
+", "gridtables");
+    }
+
+    [Test]
     public void TestIndentedCode()
     {
         //     01 2 345678 9ABCDE
