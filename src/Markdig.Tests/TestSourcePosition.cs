@@ -5,6 +5,7 @@
 using System.Text;
 
 using Markdig.Extensions.Footnotes;
+using Markdig.Extensions.Tables;
 using Markdig.Renderers.Html;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
@@ -854,6 +855,26 @@ literal      ( 5, 1) 22-22
 tablecell    ( 5, 2) 23-25
 paragraph    ( 5, 3) 24-24
 literal      ( 5, 3) 24-24", "gridtables");
+    }
+
+    [TestCase("+---+---+\n| a", "| a")]
+    [TestCase("+---+---+\n|", "|")]
+    [TestCase("+---+---+\n| a\n+---+---+\n\nb", "| a")]
+    [TestCase("+---+---+\r\n| a\r\n+---+---+\r\n", "| a")]
+    [TestCase("> +---+---+\n> | a\n> +---+---+", "| a")]
+    [TestCase("+---+---+\n| a | b\n+---+---+", "| a |", "| b")]
+    [TestCase("+---+---+\n| a | b |\n+---+---+", "| a |", "| b |")]
+    public void TestGridTableShortRow(string text, params string[] expectedCells)
+    {
+        var pipeline = new MarkdownPipelineBuilder().UseGridTables().Build();
+        var table = Markdown.Parse(text, pipeline).Descendants<Table>().Single();
+
+        var cells = table.Descendants<TableCell>().Select(cell => text.Substring(cell.Span.Start, cell.Span.Length));
+        Assert.AreEqual(expectedCells, cells.ToArray());
+
+        var row = (TableRow)table.Single();
+        Assert.AreEqual(table.Descendants<TableCell>().Last().Span.End, row.Span.End);
+        Assert.Less(table.Span.End, text.Length);
     }
 
     [TestCase("```", null)]
