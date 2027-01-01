@@ -40,6 +40,24 @@ public class TestMediaLinks
         Assert.AreEqual(expected, html);
     }
 
+    [TestCase("https://www.youtube.com/watch?v=mswPy5bt3TQ&t=100", "?start=100")]
+    [TestCase("https://www.youtube.com/watch?v=mswPy5bt3TQ&t=100s", "?start=100")]
+    [TestCase("https://www.youtube.com/watch?v=mswPy5bt3TQ&t=1m40s", "?start=100")]
+    [TestCase("https://www.youtube.com/watch?t=1h2m3s&v=mswPy5bt3TQ", "?start=3723")]
+    [TestCase("https://youtu.be/mswPy5bt3TQ?t=100s", "?start=100")]
+    [TestCase("https://youtu.be/mswPy5bt3TQ?t=2m", "?start=120")]
+    [TestCase("https://youtu.be/mswPy5bt3TQ?t=1h30", "?start=3630")]
+    [TestCase("https://youtu.be/mswPy5bt3TQ?t=", "")]
+    [TestCase("https://youtu.be/mswPy5bt3TQ?t=s", "")]
+    [TestCase("https://youtu.be/mswPy5bt3TQ?t=1x", "")]
+    [TestCase("https://youtu.be/mswPy5bt3TQ?t=99999999999999999999", "")]
+    [TestCase("https://youtu.be/mswPy5bt3TQ?t=2000000000m", "")]
+    public void TestYouTubeStartTime(string url, string expectedQuery)
+    {
+        string html = Markdown.ToHtml($"![video]({url})", GetPipeline());
+        Assert.That(html, Does.StartWith($"<p><iframe src=\"https://www.youtube.com/embed/mswPy5bt3TQ{expectedQuery}\" "));
+    }
+
     [TestCase("![static video relative path](./video.mp4)",
         "<p><video width=\"500\" height=\"281\" controls=\"\"><source type=\"video/mp4\" src=\"./video.mp4\"></source></video></p>\n")]
     [TestCase("![static audio relative path](./audio.mp3)",
