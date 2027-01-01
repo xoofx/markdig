@@ -646,6 +646,16 @@ asdf
         AssertNormalizeNoTrim(@"This has a ``` ``Hello`World()` ``` in it");
     }
 
+    [TestCase("`` `code ``")]
+    [TestCase("`` code` ``")]
+    [TestCase("`  code  `")]
+    [TestCase("`  \t  `")]
+    [TestCase("`   `")]
+    public void CodeInlinePreservesPadding(string input)
+    {
+        AssertNormalizeKeepsHtml(input, input, new MarkdownPipelineBuilder().Build());
+    }
+
     [Test]
     public void EmphasisInline()
     {

@@ -120,6 +120,14 @@ Use the `Markdown.ToHtml()` method.
 
 Use the `Markdown.ToHtml()` method.
 
+If the code starts or ends with a backtick, use a longer delimiter and pad both ends with a space.
+
+```markdown
+`` `name ``
+```
+
+The code above starts with a literal backtick. Markdown removes one space from each end when both are present, unless the span contains only spaces. `Markdown.Normalize` keeps the padding needed to preserve the code.
+
 ### Fenced code blocks
 
 Use triple backticks or triple tildes, optionally with a language identifier:
