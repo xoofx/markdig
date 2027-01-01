@@ -328,6 +328,31 @@ $$
         Assert.IsTrue(test2, "Trailing bracket missing");
     }
 
+    [TestCase("## The `{name}` placeholder", "<h2>The <code>{name}</code> placeholder</h2>")]
+    [TestCase("# `{a}` and {#id}", "<h1 id=\"id\"><code>{a}</code> and </h1>")]
+    [TestCase("# A {.wide} b", "<h1 class=\"wide\">A  b</h1>")]
+    [TestCase("# A {#id}", "<h1 id=\"id\">A</h1>")]
+    [TestCase("# A {#id} ##", "<h1 id=\"id\">A</h1>")]
+    [TestCase("# A {.wide}##", "<h1 class=\"wide\">A ##</h1>")]
+    [TestCase("# A {.wide}\t##\t", "<h1 class=\"wide\">A</h1>")]
+    public void HeadingKeepsTheTextAfterBraces(string markdown, string expected)
+    {
+        TestParser.TestSpec(markdown, expected, "attributes");
+    }
+
+    [TestCase(@"# A \{#long}", "<h1>A {#long}</h1>")]
+    [TestCase(@"# A \{.wide} ##", "<h1>A {.wide}</h1>")]
+    [TestCase(@"# A \\{#long}", @"<h1 id=""long"">A \</h1>")]
+    [TestCase(@"# A \\\{.wide}", @"<h1>A \{.wide}</h1>")]
+    [TestCase(@"# A \\\\{.wide}", @"<h1 class=""wide"">A \\</h1>")]
+    [TestCase(@"# A `\{#long}`", @"<h1>A <code>\{#long}</code></h1>")]
+    [TestCase(@"# A \{#long} {#other}", "<h1 id=\"other\">A {#long} </h1>")]
+    [TestCase("~~~csharp{#long .wide}\ntext\n~~~", "<pre><code id=\"long\" class=\"wide language-csharp\">text\n</code></pre>")]
+    public void AttributeOpeningBraceEscapesInHeadings(string markdown, string expected)
+    {
+        TestParser.TestSpec(markdown, expected, "attributes");
+    }
+
     [Test]
     public void CanDisableParsingHeadings()
     {
