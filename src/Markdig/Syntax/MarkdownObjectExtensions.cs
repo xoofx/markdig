@@ -129,21 +129,22 @@ public static class MarkdownObjectExtensions
     }
 
     /// <summary>
-    /// Completes the elements that are still open at the end of the specified container, such as <c>**bold</c>,
-    /// <c>`code</c> or <c>[text](http://</c>. This is useful to display a document while its text is still being received.
+    /// Completes unfinished elements at the end of a freshly parsed document for a streaming preview.
     /// </summary>
-    /// <param name="container">The container to complete, usually a <see cref="MarkdownDocument"/>.</param>
-    /// <exception cref="ArgumentNullException">If <paramref name="container"/> is null.</exception>
+    /// <param name="document">The document to modify in place.</param>
+    /// <param name="markdown">The same Markdown text used to parse the document, including trailing line endings.</param>
+    /// <exception cref="ArgumentNullException">If either argument is null.</exception>
     /// <remarks>
-    /// Only the last block is changed: code spans and emphasis (<c>*</c>, <c>_</c> and <c>~~</c>) are closed, a link is replaced by
-    /// its text, and an image or a marker without text is removed. An unmatched <c>[</c> is also removed if it can be the
-    /// start of a link. The source positions of the new elements are not set.
+    /// This is a display heuristic, not incremental parsing. Unmatched markers may be hidden and new elements
+    /// have no source positions. Repeated calls on the same document have no effect. Parse the accumulated
+    /// text again for each preview and render the final document without calling this method.
     /// </remarks>
-    public static void CompleteOpenElements(this ContainerBlock container)
+    public static void CompleteOpenElements(this MarkdownDocument document, string markdown)
     {
-        if (container is null) ThrowHelper.ArgumentNullException(nameof(container));
+        if (document is null) ThrowHelper.ArgumentNullException(nameof(document));
+        if (markdown is null) ThrowHelper.ArgumentNullException_markdown();
 
-        OpenElements.Complete(container);
+        OpenElements.Complete(document, markdown);
     }
 
     private static IEnumerable<T> BlockDescendantsInternal<T>(ContainerBlock block) where T : MarkdownObject

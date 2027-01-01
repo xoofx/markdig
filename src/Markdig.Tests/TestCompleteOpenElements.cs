@@ -17,7 +17,7 @@ public class TestCompleteOpenElements
     private static string Complete(string markdown, MarkdownPipeline pipeline)
     {
         var document = Markdown.Parse(markdown, pipeline);
-        document.CompleteOpenElements();
+        document.CompleteOpenElements(markdown);
         return document.ToHtml(pipeline);
     }
 
@@ -133,8 +133,9 @@ public class TestCompleteOpenElements
     public void TestDeepEmphasis()
     {
         const int depth = 10_000;
-        var document = Markdown.Parse(string.Concat(Enumerable.Repeat("*a ", depth)) + "`b" + new string('*', depth), s_default);
-        document.CompleteOpenElements();
+        var markdown = string.Concat(Enumerable.Repeat("*a ", depth)) + "`b" + new string('*', depth);
+        var document = Markdown.Parse(markdown, s_default);
+        document.CompleteOpenElements(markdown);
         Assert.AreEqual(1, document.Descendants<CodeInline>().Count());
     }
 
@@ -202,11 +203,10 @@ public class TestCompleteOpenElements
     }
 
     [Test]
-    public void TestOnlyTheContainerIsCompleted()
+    public void TestOnlyTheOpenTailIsCompleted()
     {
-        var document = Markdown.Parse("> `a\n\n**b", s_default);
-        ((ContainerBlock)document[0]).CompleteOpenElements();
-        Assert.AreEqual("<blockquote>\n<p><code>a</code></p>\n</blockquote>\n<p>**b</p>\n", document.ToHtml(s_default));
+        const string markdown = "> `a\n\n**b";
+        Assert.AreEqual("<blockquote>\n<p>`a</p>\n</blockquote>\n<p><strong>b</strong></p>\n", Complete(markdown, s_default));
     }
 
     [Test]
@@ -245,10 +245,56 @@ public class TestCompleteOpenElements
             => Regex.Replace(WebUtility.HtmlDecode(Regex.Replace(html, "<[^>]*>", "")), @"\s+", "");
     }
 
-    [Test]
-    public void TestNullContainer()
+    [TestCase("Title\n-\n\n")]
+    [TestCase("Title\r\n-\r\n")]
+    [TestCase("# abc_\n\n")]
+    [TestCase("# abc_\r\n")]
+    [TestCase("# abc_\r")]
+    [TestCase("**done\n\n")]
+    [TestCase("**done\r\n \t\r\n")]
+    [TestCase("**done\n  ")]
+    [TestCase("> [done\n>\n")]
+    [TestCase("- **done\r\n\r\n")]
+    [TestCase("- # abc_\n")]
+    [TestCase("> title\n> -\n")]
+    [TestCase("**first\n\n- ")]
+    [TestCase("**first\n\n```\ntext\n```")]
+    public void ClosedBlocksStayUntouched(string markdown)
     {
-        Assert.Throws<ArgumentNullException>(() => ((ContainerBlock)null!).CompleteOpenElements());
+        foreach (var pipeline in new[] { s_default, s_advanced })
+        {
+            Assert.AreEqual(Markdown.ToHtml(markdown, pipeline), Complete(markdown, pipeline));
+        }
+    }
+
+    [TestCase("::: box\n**done\n:::")]
+    [TestCase("| a | b |\n|---|---|\n| [done | |")]
+    [TestCase("| a | b |\n|---|---|\n| **done\r\n")]
+    public void ClosedExtensionBlocksStayUntouched(string markdown)
+    {
+        Assert.AreEqual(Markdown.ToHtml(markdown, s_advanced), Complete(markdown, s_advanced));
+    }
+
+    [TestCase("*a *b")]
+    [TestCase("**a *b")]
+    [TestCase("Text `code")]
+    [TestCase("[link](url")]
+    [TestCase("Title\n-")]
+    [TestCase("**first\n\n***")]
+    public void CompletingTwiceIsStable(string markdown)
+    {
+        var document = Markdown.Parse(markdown, s_default);
+        document.CompleteOpenElements(markdown);
+        string once = document.ToHtml(s_default);
+        document.CompleteOpenElements(markdown);
+        Assert.AreEqual(once, document.ToHtml(s_default));
+    }
+
+    [Test]
+    public void TestNullArguments()
+    {
+        Assert.Throws<ArgumentNullException>(() => ((MarkdownDocument)null!).CompleteOpenElements(""));
+        Assert.Throws<ArgumentNullException>(() => Markdown.Parse("").CompleteOpenElements(null!));
     }
 
     private static void TestBoth(string markdown, string expected)

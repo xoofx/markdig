@@ -262,14 +262,17 @@ var html = document.ToHtml(pipeline);
 
 ### Render text that is still being received
 
-When a text arrives in parts, such as the answer of an AI model, it often ends with an element that is not closed yet. Call `CompleteOpenElements` before rendering, so that readers don't see its Markdown characters:
+For a streaming preview, parse the text received so far and pass the same string, including trailing line endings, to `CompleteOpenElements`. This edits the preview tree in place, not the source. It is not an incremental parser: parse again for each preview and skip completion for the final render.
 
 ```csharp
+using Markdig;
+using Markdig.Syntax;
+
 var document = Markdown.Parse(receivedText, pipeline);
 
 if (!isComplete)
 {
-    document.CompleteOpenElements();
+    document.CompleteOpenElements(receivedText);
 }
 
 var html = document.ToHtml(pipeline);
@@ -285,7 +288,9 @@ var html = document.ToHtml(pipeline);
 | `![image](https://exam` | nothing |
 | `text **` | text |
 
-Only the last block is changed. An unmatched `[` in this block is hidden if it can be the start of a link. A table is rendered as text until its delimiter row (`|---|---|`) is recognized.
+Only an unfinished tail is eligible. A line ending closes a heading, and a blank line closes a paragraph. Calling the method again on the same document does nothing.
+
+This is a display heuristic: a literal unmatched `[` may be hidden as a possible link, and new nodes have no source positions. Do not use the preview tree for source editing or roundtripping.
 
 ## Next steps
 

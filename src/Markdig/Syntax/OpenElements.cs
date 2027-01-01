@@ -18,9 +18,22 @@ namespace Markdig.Syntax;
 /// </summary>
 internal static class OpenElements
 {
-    public static void Complete(ContainerBlock container)
+    private static readonly object CompletedKey = new();
+
+    public static void Complete(MarkdownDocument document, string markdown)
     {
-        var leaf = FindLastLeaf(container);
+        if (document.ContainsData(CompletedKey))
+        {
+            return;
+        }
+
+        var leaf = FindLastLeaf(document);
+        if (leaf is null || !IsOpenTail(leaf, markdown))
+        {
+            return;
+        }
+
+        document.SetData(CompletedKey, CompletedKey);
         if (leaf is ThematicBreakBlock { ThematicChar: '*' or '_', ThematicCharCount: <= 4, Content.NewLine: NewLine.None })
         {
             // Can still become emphasis (e.g. `***both***` or `* ***both***`)
@@ -28,7 +41,7 @@ internal static class OpenElements
             return;
         }
 
-        if (leaf?.Inline is not { } root)
+        if (leaf is not (ParagraphBlock or HeadingBlock) || leaf.Inline is not { } root)
         {
             return;
         }
@@ -81,14 +94,47 @@ internal static class OpenElements
         }
     }
 
+    private static bool IsOpenTail(LeafBlock leaf, string markdown)
+    {
+        int end = leaf.Span.End;
+        if (leaf.Parent is TableCell)
+        {
+            // A pipe table's cell span can stop at an unmatched '[' instead of its label text.
+            var last = leaf.Inline?.LastChild;
+            while (last is LinkDelimiterInline { LastChild: { } child })
+            {
+                end = Math.Max(end, child.Span.End);
+                last = child;
+            }
+        }
+
+        if (leaf.Span.IsEmpty || (uint)end >= (uint)markdown.Length)
+        {
+            return false;
+        }
+
+        var suffix = markdown.AsSpan(end + 1);
+        if (suffix.IsEmpty || leaf is not ParagraphBlock)
+        {
+            return suffix.IsEmpty;
+        }
+
+        // One line ending can continue a paragraph, but not a heading or table cell.
+        // Another blank line or a closing container marker ends the previous block.
+        return leaf.Parent is TableCell
+            ? suffix.Trim(" \t".AsSpan()).IsEmpty
+            : suffix is "\n" or "\r" or "\r\n";
+    }
+
     private static LeafBlock? FindLastLeaf(ContainerBlock container)
     {
         Block? last = container;
         while (last is ContainerBlock parent)
         {
             last = null;
-            foreach (var child in parent)
+            for (int i = parent.Count - 1; i >= 0; i--)
             {
+                var child = parent[i];
                 // Extensions add blocks that are not in the source, such as the missing cells of a table row
                 if (child.Span.IsEmpty && child is not (TableRow or Footnote))
                 {
@@ -96,9 +142,13 @@ internal static class OpenElements
                 }
 
                 // Footnotes are moved to the end of the document
-                if (last is null || child is not (FootnoteGroup or Footnote) || child.Span.End >= last.Span.End)
+                if (last is null || child.Span.End > last.Span.End)
                 {
                     last = child;
+                }
+                if (child is not (FootnoteGroup or Footnote))
+                {
+                    break;
                 }
             }
         }
