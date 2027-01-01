@@ -84,12 +84,16 @@ public class GenericAttributesExtension : IMarkdownExtension
 
     private static bool IsEndOfHeading(StringSlice slice)
     {
-        // Skip the optional closing sequence of #s
-        slice.TrimStart();
+        // Closing hashes require a preceding space or tab, just as in HeadingBlockParser.
+        if (!slice.IsEmpty && !slice.CurrentChar.IsSpaceOrTab())
+        {
+            return false;
+        }
+        slice.TrimStartSpaceOrTab();
         while (slice.CurrentChar == '#')
         {
             slice.SkipChar();
         }
-        return slice.IsEmptyOrWhitespace();
+        return slice.TrimStartSpaceOrTab();
     }
 }

@@ -323,6 +323,8 @@ $$
     [TestCase("# A {.wide} b", "<h1 class=\"wide\">A  b</h1>")]
     [TestCase("# A {#id}", "<h1 id=\"id\">A</h1>")]
     [TestCase("# A {#id} ##", "<h1 id=\"id\">A</h1>")]
+    [TestCase("# A {.wide}##", "<h1 class=\"wide\">A ##</h1>")]
+    [TestCase("# A {.wide}\t##\t", "<h1 class=\"wide\">A</h1>")]
     public void HeadingKeepsTheTextAfterBraces(string markdown, string expected)
     {
         TestParser.TestSpec(markdown, expected, "attributes");
