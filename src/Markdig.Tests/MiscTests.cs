@@ -775,6 +775,9 @@ Continued 3a</p>
     [TestCase("    a\r\n      \r\n", "<pre><code>a\n</code></pre>\n")]
     [TestCase(">     a\n>       \n> b", "<blockquote>\n<pre><code>a\n</code></pre>\n<p>b</p>\n</blockquote>\n")]
     [TestCase("    a\n      \n    b", "<pre><code>a\n  \nb\n</code></pre>\n")]
+    [TestCase("    a\n    \u00A0\nb", "<pre><code>a\n\u00A0\n</code></pre>\n<p>b</p>\n")]
+    [TestCase("    a\n    \u2003", "<pre><code>a\n\u2003\n</code></pre>\n")]
+    [TestCase("    a\n     \n\t \n", "<pre><code>a\n</code></pre>\n")]
     public void TestIndentedCodeTrailingWhitespaceLines(string markdown, string expected)
     {
         TestParser.TestSpec(markdown, expected);
