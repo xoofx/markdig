@@ -901,6 +901,25 @@ This is a last line";
     }
 
     [Test]
+    public void InlineMathInGfmTable()
+    {
+        const string markdown = "| $a\\|b$ | c |\n| --- | --- |";
+        var pipeline = new MarkdownPipelineBuilder().UsePipeTables(new PipeTableOptions { UseGfmRules = true }).UseMathematics().Build();
+        AssertNormalizeKeepsHtml(markdown, markdown, pipeline);
+    }
+
+    [TestCase(@"a $ x\ $ b")]
+    [TestCase("Let $x=1$ hold, **$a_b$** and [$c$](/url).")]
+    [TestCase("# The $n$ term")]
+    [TestCase("$$x^2$$ and $a \\$ b$")]
+    [TestCase("$*a*$ is not emphasis")]
+    [TestCase("| $a$ | b |\n| --- | --- |\n| 1 | $$c$$ |")]
+    public void InlineMath(string markdown)
+    {
+        AssertNormalizeKeepsHtml(markdown, markdown, new MarkdownPipelineBuilder().UsePipeTables().UseMathematics().Build());
+    }
+
+    [Test]
     public void PipeTables()
     {
         AssertNormalizeNoTrim(@"Foo | Bar
