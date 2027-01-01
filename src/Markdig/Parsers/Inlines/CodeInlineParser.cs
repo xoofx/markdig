@@ -144,7 +144,7 @@ public class CodeInlineParser : InlineParser
         return true;
     }
 
-    private static string ReplaceNewLines(ReadOnlySpan<char> content)
+    internal static string ReplaceNewLines(ReadOnlySpan<char> content)
     {
         var builder = new ValueStringBuilder(stackalloc char[ValueStringBuilder.StackallocThreshold]);
 

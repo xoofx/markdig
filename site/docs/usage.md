@@ -260,6 +260,38 @@ foreach (var table in document.Descendants<Table>())
 var html = document.ToHtml(pipeline);
 ```
 
+### Render text that is still being received
+
+For a streaming preview, parse the text received so far and pass the same string, including trailing line endings, to `CompleteOpenElements`. This edits the preview tree in place, not the source. It is not an incremental parser: parse again for each preview and skip completion for the final render.
+
+```csharp
+using Markdig;
+using Markdig.Syntax;
+
+var document = Markdown.Parse(receivedText, pipeline);
+
+if (!isComplete)
+{
+    document.CompleteOpenElements(receivedText);
+}
+
+var html = document.ToHtml(pipeline);
+```
+
+{.table}
+| Received text | Rendered as |
+|---|---|
+| `**bold` | **bold** |
+| `*italic` | *italic* |
+| `` `code `` | `code` |
+| `[text](https://exam` | text |
+| `![image](https://exam` | nothing |
+| `text **` | text |
+
+Only an unfinished tail is eligible. A line ending closes a heading, and a blank line closes a paragraph. Calling the method again on the same document does nothing.
+
+This is a display heuristic: a literal unmatched `[` may be hidden as a possible link, and new nodes have no source positions. Do not use the preview tree for source editing or roundtripping.
+
 ## Next steps
 
 - [CommonMark syntax](commonmark.md) — Core Markdown syntax reference

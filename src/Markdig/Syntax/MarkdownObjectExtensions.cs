@@ -4,6 +4,7 @@
 
 using System.Diagnostics;
 
+using Markdig.Helpers;
 using Markdig.Syntax.Inlines;
 
 namespace Markdig.Syntax;
@@ -125,6 +126,25 @@ public static class MarkdownObjectExtensions
         {
             return Array.Empty<T>();
         }
+    }
+
+    /// <summary>
+    /// Completes unfinished elements at the end of a freshly parsed document for a streaming preview.
+    /// </summary>
+    /// <param name="document">The document to modify in place.</param>
+    /// <param name="markdown">The same Markdown text used to parse the document, including trailing line endings.</param>
+    /// <exception cref="ArgumentNullException">If either argument is null.</exception>
+    /// <remarks>
+    /// This is a display heuristic, not incremental parsing. Unmatched markers may be hidden and new elements
+    /// have no source positions. Repeated calls on the same document have no effect. Parse the accumulated
+    /// text again for each preview and render the final document without calling this method.
+    /// </remarks>
+    public static void CompleteOpenElements(this MarkdownDocument document, string markdown)
+    {
+        if (document is null) ThrowHelper.ArgumentNullException(nameof(document));
+        if (markdown is null) ThrowHelper.ArgumentNullException_markdown();
+
+        OpenElements.Complete(document, markdown);
     }
 
     private static IEnumerable<T> BlockDescendantsInternal<T>(ContainerBlock block) where T : MarkdownObject
