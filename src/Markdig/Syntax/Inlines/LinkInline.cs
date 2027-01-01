@@ -188,6 +188,8 @@ public class LinkInline : ContainerInline
     /// </summary>
     public bool IsShortcut { get; set; }
 
+    internal bool IsCollapsed { get; set; }
+
     /// <summary>
     /// Gets or sets a boolean indicating whether the inline link was parsed using markdown syntax or was automatic recognized.
     /// </summary>

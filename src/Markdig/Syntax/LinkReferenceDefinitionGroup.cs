@@ -34,6 +34,9 @@ public class LinkReferenceDefinitionGroup : ContainerBlock
     /// </summary>
     public Dictionary<string, LinkReferenceDefinition> Links { get; }
 
+    // Distinct spellings such as [a\b] and [a\\b] can share a public label.
+    private Dictionary<string, LinkReferenceDefinition>? _otherSpellings;
+
     /// <summary>
     /// Performs the set operation.
     /// </summary>
@@ -45,8 +48,30 @@ public class LinkReferenceDefinitionGroup : ContainerBlock
         if (link.Parent is null || (!ReferenceEquals(link.Parent, this) && !Contains(link)))
         {
             Add(link);
-            Links.TryAdd(label, link);
+            if (!Links.TryAdd(label, link) && label.IndexOf('\\') >= 0)
+            {
+                _otherSpellings ??= new Dictionary<string, LinkReferenceDefinition>(Links.Comparer);
+                _otherSpellings.TryAdd(LinkHelper.GetLabelKey(link, label) ?? label, link);
+            }
         }
+    }
+
+    internal bool TryGetParsed(string label, string? labelKey, [NotNullWhen(true)] out LinkReferenceDefinition? link)
+    {
+        if (!Links.TryGetValue(label, out link))
+        {
+            return false;
+        }
+
+        // Implicit references (e.g. headings) are registered by text, not Markdown label syntax.
+        if (link.Label is null || label.IndexOf('\\') < 0 ||
+            Links.Comparer.Equals(LinkHelper.GetLabelKey(link, link.Label) ?? link.Label, labelKey ?? label))
+        {
+            return true;
+        }
+
+        link = null;
+        return _otherSpellings is not null && _otherSpellings.TryGetValue(labelKey ?? label, out link);
     }
 
     /// <summary>

@@ -35,5 +35,6 @@ and <abbr title="Cascading Style Sheets">CSS</abbr>.</p>
 
 - Abbreviation definitions are not rendered as visible content.
 - Matching is case-sensitive and matches whole words only.
+- Backslash escapes in the abbreviation are removed before matching: `*[C\#]: C sharp` matches `C#`.
 - Abbreviation definitions can appear anywhere in the document — they apply globally.
 - Multiple abbreviations can be defined in the same document.

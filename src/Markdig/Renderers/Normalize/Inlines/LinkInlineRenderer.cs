@@ -33,9 +33,11 @@ public class LinkInlineRenderer : NormalizeObjectRenderer<LinkInline>
 
         if (link.Label != null)
         {
-            // The text of a collapsed or shortcut link is its label, so it must be a single literal equal to the label
-            if (link.FirstChild is LiteralInline literal && literal.NextSibling is null &&
-                literal.Content.Length == link.Label.Length && literal.Content.Match(link.Label))
+            var label = NormalizeLinkFormatter.FormatLabel(link, link.Label)!;
+            // Repeating a shortcut or collapsed label with an unmatched backtick can create a code span.
+            if (((link.IsShortcut || link.IsCollapsed) && label.IndexOf('`') >= 0) ||
+                (link.FirstChild is LiteralInline literal && literal.NextSibling is null &&
+                 literal.Content.Length == label.Length && literal.Content.Match(label)))
             {
                 // collapsed reference and shortcut links
                 if (!link.IsShortcut)
@@ -46,7 +48,7 @@ public class LinkInlineRenderer : NormalizeObjectRenderer<LinkInline>
             else
             {
                 // full link
-                renderer.Write('[').Write(renderer.EscapeTablePipes ? link.Label.Replace("|", "\\|") : link.Label).Write(']');
+                renderer.Write('[').Write(renderer.EscapeTablePipes ? label.Replace("|", "\\|") : label).Write(']');
             }
         }
         else if (link.Url is { } url)

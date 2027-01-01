@@ -68,28 +68,12 @@ public class LinkInlineParser : InlineParser
                 // so we try to resolve it here
                 var saved = slice;
 
-                SourceSpan labelSpan;
-                // If the label is followed by either a ( or a [, this is not a shortcut
-                if (processor.TrackTrivia)
+                if (LinkHelper.TryParseLabel(ref slice, false, out label, out var labelSpan, out var labelKey))
                 {
-                    if (LinkHelper.TryParseLabelTrivia(ref slice, out label, out labelSpan))
+                    labelWithTriviaSpan = labelSpan;
+                    if (!processor.Document.ContainsLinkReferenceDefinition(label))
                     {
-                        labelWithTriviaSpan.Start = labelSpan.Start; // skip opening [
-                        labelWithTriviaSpan.End = labelSpan.End; // skip closing ]
-                        if (!processor.Document.ContainsLinkReferenceDefinition(label))
-                        {
-                            label = null;
-                        }
-                    }
-                }
-                else
-                {
-                    if (LinkHelper.TryParseLabel(ref slice, out label, out labelSpan))
-                    {
-                        if (!processor.Document.ContainsLinkReferenceDefinition(label))
-                        {
-                            label = null;
-                        }
+                        label = null;
                     }
                 }
                 slice = saved;
@@ -107,6 +91,7 @@ public class LinkInlineParser : InlineParser
                     Column = column
                 };
 
+                LinkHelper.SetLabelKey(linkDelimiter, label, labelKey);
                 if (processor.TrackTrivia)
                 {
                     linkDelimiter.LabelWithTrivia = new StringSlice(slice.Text, labelWithTriviaSpan.Start, labelWithTriviaSpan.End);
@@ -138,6 +123,7 @@ public class LinkInlineParser : InlineParser
         InlineProcessor state,
         StringSlice text,
         string label,
+        string? labelKey,
         SourceSpan labelWithriviaSpan,
         bool isShortcut,
         SourceSpan labelSpan,
@@ -145,7 +131,8 @@ public class LinkInlineParser : InlineParser
         int endPosition,
         LocalLabel localLabel)
     {
-        if (!state.Document.TryGetLinkReferenceDefinition(label, out LinkReferenceDefinition? linkRef))
+        if (state.Document.GetLinkReferenceDefinitionGroupOrNull() is not { } references ||
+            !references.TryGetParsed(label, labelKey, out var linkRef))
         {
             return false;
         }
@@ -180,12 +167,14 @@ public class LinkInlineParser : InlineParser
                 UrlSpan = linkRef.UrlSpan,
                 IsImage = parent.IsImage,
                 IsShortcut = isShortcut,
+                IsCollapsed = localLabel == LocalLabel.Empty,
                 Reference = linkRef,
                 Span = new SourceSpan(parent.Span.Start, endPosition),
                 Line = parent.Line,
                 Column = parent.Column,
             };
 
+            LinkHelper.SetLabelKey(linkInline, label, labelKey);
             if (state.TrackTrivia)
             {
                 linkInline.LabelWithTrivia = new StringSlice(text.Text, labelWithriviaSpan.Start, labelWithriviaSpan.End);
@@ -353,7 +342,8 @@ public class LinkInlineParser : InlineParser
             isShortcut = true;
         }
 
-        if (label != null || LinkHelper.TryParseLabelTrivia(ref text, true, out label, out labelSpan))
+        string? labelKey = label is null ? null : LinkHelper.GetLabelKey(openParent, label);
+        if (label != null || LinkHelper.TryParseLabel(ref text, true, out label, out labelSpan, out labelKey))
         {
             var labelWithTrivia = new SourceSpan(labelSpan.Start, labelSpan.End);
             if (isLabelSpanLocal)
@@ -361,7 +351,7 @@ public class LinkInlineParser : InlineParser
                 labelSpan = inlineState.GetSourcePositionFromLocalSpan(labelSpan);
             }
 
-            if (ProcessLinkReference(inlineState, text, label!, labelWithTrivia, isShortcut, labelSpan, openParent, inlineState.GetSourcePosition(text.Start - 1), localLabel))
+            if (ProcessLinkReference(inlineState, text, label!, labelKey, labelWithTrivia, isShortcut, labelSpan, openParent, inlineState.GetSourcePosition(text.Start - 1), localLabel))
             {
                 // Remove the open parent
                 openParent.Remove();

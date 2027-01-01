@@ -5,6 +5,7 @@
 using System.Text;
 
 using Markdig.Helpers;
+using Markdig.Syntax;
 
 namespace Markdig.Renderers.Normalize;
 
@@ -90,6 +91,12 @@ internal static class NormalizeLinkFormatter
 
         return builder.ToString();
     }
+
+    /// <summary>
+    /// Restore the spelling used for matching, including doubled backslashes and escaped brackets.
+    /// </summary>
+    public static string? FormatLabel(MarkdownObject node, string? label) =>
+        (LinkHelper.GetLabelKey(node, label) ?? label)?.Replace("[", "\\[").Replace("]", "\\]");
 
     /// <summary>
     /// Formats a link title enclosed in double quotes.

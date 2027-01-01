@@ -90,6 +90,8 @@ Renders as:
 [ref]: https://example.com "Optional Title"
 ```
 
+Reference labels match after case and whitespace normalization. Escapes matter: `[C\#]` refers to `[C\#]: /url`, but not to `[C#]: /url`. Similarly, `[a\\b]` and `[a\b]` can refer to different definitions even though both expose `a\b` through `LinkInline.Label`. The document's public lookup returns the first definition for that value.
+
 ### Autolinks
 
 Angle brackets around a URL or email:
