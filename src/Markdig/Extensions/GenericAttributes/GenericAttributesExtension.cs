@@ -53,6 +53,20 @@ public class GenericAttributesExtension : IMarkdownExtension
             int indexOfAttributes = line.IndexOf('{');
             if (indexOfAttributes >= 0)
             {
+                if (block is HeadingBlock)
+                {
+                    // A pair of backslashes is literal; an unpaired one escapes the brace.
+                    int start = indexOfAttributes;
+                    while (start > line.Start && line.Text[start - 1] == '\\')
+                    {
+                        start--;
+                    }
+                    if ((indexOfAttributes - start) % 2 != 0)
+                    {
+                        return false;
+                    }
+                }
+
                 // Work on a copy
                 var copy = line;
                 copy.Start = indexOfAttributes;

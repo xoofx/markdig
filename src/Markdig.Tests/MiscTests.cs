@@ -330,6 +330,19 @@ $$
         TestParser.TestSpec(markdown, expected, "attributes");
     }
 
+    [TestCase(@"# A \{#long}", "<h1>A {#long}</h1>")]
+    [TestCase(@"# A \{.wide} ##", "<h1>A {.wide}</h1>")]
+    [TestCase(@"# A \\{#long}", @"<h1 id=""long"">A \</h1>")]
+    [TestCase(@"# A \\\{.wide}", @"<h1>A \{.wide}</h1>")]
+    [TestCase(@"# A \\\\{.wide}", @"<h1 class=""wide"">A \\</h1>")]
+    [TestCase(@"# A `\{#long}`", @"<h1>A <code>\{#long}</code></h1>")]
+    [TestCase(@"# A \{#long} {#other}", "<h1 id=\"other\">A {#long} </h1>")]
+    [TestCase("~~~csharp{#long .wide}\ntext\n~~~", "<pre><code id=\"long\" class=\"wide language-csharp\">text\n</code></pre>")]
+    public void AttributeOpeningBraceEscapesInHeadings(string markdown, string expected)
+    {
+        TestParser.TestSpec(markdown, expected, "attributes");
+    }
+
     [Test]
     public void CanDisableParsingHeadings()
     {
