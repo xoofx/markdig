@@ -21,7 +21,7 @@ internal static class NormalizeLinkFormatter
     /// Formats a link destination. An empty destination is written as <c>&lt;&gt;</c> when
     /// <paramref name="emptyWithAngleBrackets"/> is <c>true</c>, as required after a title or in a definition.
     /// </summary>
-    public static string FormatDestination(string url, bool emptyWithAngleBrackets, bool escapeTablePipes)
+    public static string FormatDestination(string url, bool emptyWithAngleBrackets, bool escapeTablePipes, bool escapeEntities = true)
     {
         if (url.Length == 0)
         {
@@ -78,7 +78,7 @@ internal static class NormalizeLinkFormatter
                     builder.Append("&#13;");
                     break;
                 default:
-                    AppendCharacter(builder, url, i, escapeTablePipes);
+                    AppendCharacter(builder, url, i, escapeTablePipes, escapeEntities);
                     break;
             }
         }
@@ -94,7 +94,7 @@ internal static class NormalizeLinkFormatter
     /// <summary>
     /// Formats a link title enclosed in double quotes.
     /// </summary>
-    public static string FormatTitle(string title, bool escapeTablePipes)
+    public static string FormatTitle(string title, bool escapeTablePipes, bool escapeEntities = true)
     {
         var builder = new StringBuilder(title.Length + 2);
         builder.Append('"');
@@ -107,7 +107,7 @@ internal static class NormalizeLinkFormatter
             }
             else
             {
-                AppendCharacter(builder, title, i, escapeTablePipes);
+                AppendCharacter(builder, title, i, escapeTablePipes, escapeEntities);
             }
         }
         builder.Append('"');
@@ -116,16 +116,17 @@ internal static class NormalizeLinkFormatter
 
     /// <summary>
     /// Appends the character at <paramref name="index"/>, written as <c>&amp;amp;</c> when it is a <c>&amp;</c> that
-    /// would start an entity, and as <c>\|</c> for a pipe when <paramref name="escapeTablePipes"/> is set.
+    /// would start an entity and <paramref name="escapeEntities"/> is set, and as <c>\|</c> for a pipe when
+    /// <paramref name="escapeTablePipes"/> is set.
     /// </summary>
-    internal static void AppendCharacter(StringBuilder builder, string text, int index, bool escapeTablePipes)
+    internal static void AppendCharacter(StringBuilder builder, string text, int index, bool escapeTablePipes, bool escapeEntities = true)
     {
         char c = text[index];
         if (c == '|' && escapeTablePipes)
         {
             builder.Append("\\|");
         }
-        else if (c == '&' && HtmlHelper.ScanEntity(new StringSlice(text, index, text.Length - 1), out _, out _, out _) > 0)
+        else if (c == '&' && escapeEntities && HtmlHelper.ScanEntity(new StringSlice(text, index, text.Length - 1), out _, out _, out _) > 0)
         {
             // A literal & that starts an entity would be decoded when parsed again
             builder.Append("&amp;");
