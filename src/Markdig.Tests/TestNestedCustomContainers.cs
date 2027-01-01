@@ -8,7 +8,7 @@ using Markdig.Syntax;
 namespace Markdig.Tests;
 
 [TestFixture]
-public class TestCustomContainers
+public class TestNestedCustomContainers
 {
     private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
         .UseCustomContainers()
@@ -177,6 +177,36 @@ public class TestCustomContainers
         Assert.AreEqual(
             "<div class=\"outer\">\n<blockquote>\n<div class=\"inner\"><p>x</p>\n</div>\n</blockquote>\n</div>\n",
             Markdown.ToHtml(markdown, Pipeline));
+    }
+
+    [TestCase("> :::inner\n> x\n:::")]
+    [TestCase("- :::inner\n  x\n:::")]
+    [TestCase("- :::inner\n  x\n :::")]
+    [TestCase("1. :::inner\n   x\n:::")]
+    [TestCase("- > :::inner\n  > x\n  :::")]
+    public void ClosingOutsideTheNestedPrefixEndsTheOuterContainer(string innerAndFence)
+    {
+        var markdown = $":::outer\n{innerAndFence}\nafter";
+        var document = Markdown.Parse(markdown, Pipeline);
+        var outer = (CustomContainer)document[0];
+        Assert.AreEqual(2, document.Count);
+        Assert.AreEqual(3, outer.ClosingFencedCharCount);
+        Assert.AreEqual(0, outer.Descendants<CustomContainer>().Single().ClosingFencedCharCount);
+        Assert.IsInstanceOf<ParagraphBlock>(document[1]);
+
+        var normalized = Markdown.Normalize(markdown, pipeline: Pipeline);
+        Assert.AreEqual(document.ToHtml(Pipeline), Markdown.ToHtml(normalized, Pipeline));
+        Assert.AreEqual(normalized, Markdown.Normalize(normalized, pipeline: Pipeline));
+    }
+
+    [Test]
+    public void ShortFenceCanReachTheInnermostMatchingContainer()
+    {
+        const string markdown = ":::outer\n::::middle\n:::inner\nx\n:::\n::::\n:::\nafter";
+        var document = Markdown.Parse(markdown, Pipeline);
+        var containers = document.Descendants<CustomContainer>().ToArray();
+        CollectionAssert.AreEqual(new[] { 3, 4, 3 }, containers.Select(container => container.ClosingFencedCharCount));
+        Assert.IsInstanceOf<ParagraphBlock>(document[1]);
     }
 
     [Test]

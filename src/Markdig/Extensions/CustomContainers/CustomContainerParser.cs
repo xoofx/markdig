@@ -2,7 +2,6 @@
 // This file is licensed under the BSD-Clause 2 license. 
 // See the license.txt file in the project root for more information.
 
-using Markdig.Helpers;
 using Markdig.Parsers;
 using Markdig.Syntax;
 
@@ -38,14 +37,14 @@ public class CustomContainerParser : FencedBlockParserBase<CustomContainer>
     /// </summary>
     public override BlockState TryContinue(BlockProcessor processor, Block block)
     {
-        // Block continue walks from the outer container inward. A closing fence that can
-        // close a nested container must not be consumed by the outer container first.
-        if (block is CustomContainer container)
+        if (block is CustomContainer container && processor.CurrentChar == container.FencedChar && !processor.IsCodeIndent)
         {
-            var nested = FindInnermostOpenContainer(container);
-            if (nested is not null && IsClosingFence(processor, nested))
+            var line = processor.Line;
+            int count = line.CountAndSkipChar(container.FencedChar);
+            if (count >= container.OpeningFencedCharCount && line.TrimEnd() &&
+                CanCloseNestedContainer(processor, count))
             {
-                // Match FencedBlockParserBase: keep the line intact for inner blocks.
+                // Leave the fence and its indentation for the next matching container.
                 processor.GoToColumn(processor.ColumnBeforeIndent);
                 return BlockState.Continue;
             }
@@ -54,41 +53,33 @@ public class CustomContainerParser : FencedBlockParserBase<CustomContainer>
         return base.TryContinue(processor, block);
     }
 
-    private static CustomContainer? FindInnermostOpenContainer(ContainerBlock container)
+    private static bool CanCloseNestedContainer(BlockProcessor processor, int count)
     {
-        if (container.Count == 0)
+        // Each matching container defers to the next one, so no descendant search is needed on ordinary lines.
+        int indent = processor.Indent;
+        for (int offset = 1; ; offset++)
         {
-            return null;
-        }
-
-        var last = container.LastChild;
-        if (last is CustomContainer nested)
-        {
-            if (nested.ClosingFencedCharCount != 0)
+            switch (processor.PeekContinue(offset))
             {
-                return null;
+                case CustomContainer nested:
+                    if (nested.FencedChar == processor.CurrentChar && nested.OpeningFencedCharCount <= count)
+                    {
+                        return true;
+                    }
+                    break;
+                case ListBlock:
+                    break;
+                case ListItemBlock item:
+                    indent -= Math.Abs(item.ColumnWidth);
+                    if (indent < 0)
+                    {
+                        return false;
+                    }
+                    break;
+                default:
+                    // In particular, a bare fence cannot continue a block quote without its '>' prefix.
+                    return false;
             }
-
-            return FindInnermostOpenContainer(nested) ?? nested;
         }
-
-        return last is ContainerBlock childContainer ? FindInnermostOpenContainer(childContainer) : null;
-    }
-
-    private static bool IsClosingFence(BlockProcessor processor, CustomContainer fence)
-    {
-        if (processor.IsCodeIndent)
-        {
-            return false;
-        }
-
-        var line = processor.Line;
-        int closingCount = line.CountAndSkipChar(fence.FencedChar);
-        char c = line.CurrentChar;
-
-        // The line must contain only fence characters followed only by whitespaces.
-        return fence.OpeningFencedCharCount <= closingCount &&
-               c.IsWhiteSpaceOrZero() &&
-               line.TrimEnd();
     }
 }
