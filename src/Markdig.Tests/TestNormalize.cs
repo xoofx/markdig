@@ -891,6 +891,15 @@ This is a last line";
         AssertNormalizeNoTrim("Hello from mailto:hello@example.com", "Hello from mailto:hello@example.com", new NormalizeOptions() { ExpandAutoLinks = false, });
     }
 
+    [Test]
+    public void InlineMathInGfmTable()
+    {
+        const string markdown = "| $a\\|b$ | c |\n| --- | --- |";
+        var pipeline = new MarkdownPipelineBuilder().UsePipeTables(new PipeTableOptions { UseGfmRules = true }).UseMathematics().Build();
+        AssertNormalizeKeepsHtml(markdown, markdown, pipeline);
+    }
+
+    [TestCase(@"a $ x\ $ b")]
     [TestCase("Let $x=1$ hold, **$a_b$** and [$c$](/url).")]
     [TestCase("# The $n$ term")]
     [TestCase("$$x^2$$ and $a \\$ b$")]
