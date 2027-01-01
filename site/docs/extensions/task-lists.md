@@ -24,7 +24,7 @@ Start a list item with `[ ]` (unchecked) or `[x]`/`[X]` (checked):
 - [ ] Write tests
 - [ ] Release
 
-The marker must begin the first paragraph of the list item and be followed by white space. For example, `- [x](https://example.com)` is a link and `- [x]done` is plain text.
+The marker must begin the first paragraph of the list item. Separate it from any following content with whitespace. A bare `[x]` resolves to a link if a matching reference is defined; add a space after the marker to keep an empty task. For example, `- [x](https://example.com)` is a link and `- [x]done` is plain text.
 
 ## In ordered lists
 

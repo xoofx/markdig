@@ -68,8 +68,8 @@ public class TaskListInlineParser : InlineParser
         var next = slice.NextChar();
         if (slice.IsEmpty)
         {
-            // The white space after an empty task is already trimmed, so only a link can be told apart
-            if (!c.IsSpace() && processor.Document.ContainsLinkReferenceDefinition("x"))
+            // The paragraph trims trailing spaces and tabs, but the single-line slice retains its source.
+            if (!c.IsSpace() && !slice.PeekCharExtra(0).IsSpaceOrTab() && processor.Document.ContainsLinkReferenceDefinition("x"))
             {
                 return false;
             }
