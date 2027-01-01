@@ -129,6 +129,13 @@ public class HostProviderBuilder
     private static string? Vimeo(Uri uri)
     {
         var items = uri.GetComponents(UriComponents.Path, UriFormat.Unescaped).Split('/');
+
+        // An unlisted video has a hash after its id, which the player needs to find it
+        if (items.Length == 2 && items[1].Length > 0 && long.TryParse(items[0], out _))
+        {
+            return $"https://player.vimeo.com/video/{items[0]}?h={items[1]}";
+        }
+
         return items.Length > 0 ? $"https://player.vimeo.com/video/{ items[items.Length - 1] }" : null;
     }
 
