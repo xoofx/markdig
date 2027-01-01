@@ -375,29 +375,39 @@ public class ListBlockParser : BlockParser
             {
                 var listItem = (ListItemBlock)listBlock[listIndex];
 
+                int firstBlankLine = -1;
+                bool trailing = true;
                 for (int i = listItem.Count - 1; i >= 0; i--)
                 {
-                    if (listItem[i] is BlankLineBlock)
+                    if (listItem[i] is not BlankLineBlock)
                     {
-                        if (i == listItem.Count - 1 ? listIndex < listBlock.Count - 1 : i > 0)
-                        {
-                            listBlock.IsLoose = true;
-                        }
+                        trailing = false;
+                        continue;
+                    }
 
-                        listItem.RemoveAt(i);
+                    if (trailing ? listIndex < listBlock.Count - 1 : i > 0)
+                    {
+                        listBlock.IsLoose = true;
+                    }
 
-                        //If we have removed all blank lines, we can exit
-                        listBlock.CountAllBlankLines--;
-                        if (listBlock.CountAllBlankLines == 0)
-                        {
-                            goto done;
-                        }
+                    firstBlankLine = i;
+                    if (--listBlock.CountAllBlankLines == 0)
+                    {
+                        break;
+                    }
+                }
+
+                if (firstBlankLine >= 0)
+                {
+                    listItem.RemoveBlankLines(firstBlankLine);
+                    if (listBlock.CountAllBlankLines == 0)
+                    {
+                        break;
                     }
                 }
             }
         }
 
-        done:
         return true;
     }
 }

@@ -91,6 +91,34 @@ public class TestParser
         Assert.AreEqual(markdown, writer.ToString());
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ListWithManyParagraphsPreservesChildOrder(bool trackTrivia)
+    {
+        const int count = 4096;
+        var markdown = "- first" + string.Concat(Enumerable.Repeat("\n\n  next", count - 1)) + "\n\n- last";
+        var document = Markdown.Parse(markdown, trackTrivia: trackTrivia);
+        var list = (ListBlock)document[0];
+        var item = (ListItemBlock)list[0];
+
+        Assert.IsTrue(list.IsLoose);
+        Assert.AreEqual(2, list.Count);
+        Assert.AreEqual(count, item.Count);
+        Assert.AreSame(item[count - 1], item.LastChild);
+        for (int i = 0; i < count; i++)
+        {
+            Assert.AreSame(item, item[i].Parent);
+            Assert.AreEqual(i * 2, item[i].Line);
+        }
+        Assert.IsEmpty(document.Descendants<BlankLineBlock>());
+        if (trackTrivia)
+        {
+            using var writer = new StringWriter();
+            new RoundtripRenderer(writer).Render(document);
+            Assert.AreEqual(markdown, writer.ToString());
+        }
+    }
+
     public static void TestSpec(string inputText, string expectedOutputText, string extensions = null, bool plainText = false, string context = null)
     {
         context ??= string.Empty;
