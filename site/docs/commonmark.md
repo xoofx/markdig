@@ -143,6 +143,8 @@ print("Hello, world!")
 Indent each line by four columns. Tabs advance to the next four-column tab
 stop. If indentation consumes only part of a tab, the rest becomes spaces.
 A tab at the start of the code itself stays a literal tab.
+Trailing lines containing only spaces or tabs are not part of the code block.
+Other whitespace, such as a nonbreaking space, remains part of the code.
 
 ```markdown
     var x = 42;
