@@ -336,4 +336,35 @@ public sealed class TestPipeTable
         Assert.That(((LiteralInline)paragraph.Inline.FirstChild!).Content.ToString(), Is.EqualTo("Some text"));
         Assert.That(document[1], Is.InstanceOf<Table>());
     }
+
+    // https://github.com/xoofx/markdig/issues/1039
+    [TestCase(false)]
+    [TestCase(true)]
+    public void PaddingShortRowsIsBoundedOverTheWholeDocument(bool useHeaderForColumnCount)
+    {
+        var pipeline = new MarkdownPipelineBuilder()
+            .UsePipeTables(new PipeTableOptions
+            {
+                UseHeaderForColumnCount = useHeaderForColumnCount
+            })
+            .Build();
+
+        // Ordinary short rows are still padded to the table width.
+        var small = Markdown.Parse("| a | b | c |\n|---|---|---|\n| x |", pipeline);
+        var smallCounts = small.Descendants<TableRow>().Select(row => row.Count);
+        Assert.That(smallCounts, Is.EquivalentTo(new[] { 3, 3 }));
+
+        // Each table needs 513 * 512 padded cells; together they pass the
+        // 524,288 limit, so the last rows keep only their real cell.
+        var table = string.Concat(Enumerable.Repeat("a|", 513)) + "\n"
+            + string.Concat(Enumerable.Repeat("-|", 513)) + "\n"
+            + string.Concat(Enumerable.Repeat("a|\n", 513));
+        var document = Markdown.Parse(table + "\n" + table, pipeline);
+
+        var rows = document.Descendants<TableRow>().ToArray();
+        Assert.That(rows, Has.Length.EqualTo(2 * 514));
+        Assert.That(rows.Sum(row => row.Count),
+            Is.LessThanOrEqualTo(2 * 1026 + 524288));
+        Assert.That(rows[^1].Count, Is.EqualTo(1));
+    }
 }

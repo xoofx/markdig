@@ -34,6 +34,10 @@ public class Table : ContainerBlock
     /// </summary>
     public List<TableColumnDefinition> ColumnDefinitions { get; } = new();
 
+    // Limit to prevent a malicious input from causing a denial of service,
+    // as in cmark-gfm's MAX_AUTOCOMPLETED_CELLS.
+    internal const int MaxPaddedCells = 0x80000;
+
     /// <summary>
     /// Trivia: raw delimiter row slice when <see cref="MarkdownPipeline.TrackTrivia"/> is enabled.
     /// </summary>
@@ -98,7 +102,9 @@ public class Table : ContainerBlock
     /// <summary>
     /// Normalizes the number of columns of this table by taking the maximum columns and appending empty cells.
     /// </summary>
-    public void NormalizeUsingMaxWidth()
+    public void NormalizeUsingMaxWidth() => NormalizeUsingMaxWidth(MaxPaddedCells);
+
+    internal int NormalizeUsingMaxWidth(int maxPaddedCells)
     {
         var maxColumn = 0;
         for (int i = 0; i < this.Count; i++)
@@ -109,27 +115,32 @@ public class Table : ContainerBlock
             }
         }
 
+        var paddedCells = 0;
         for (int i = 0; i < this.Count; i++)
         {
             if (this[i] is TableRow row)
             {
-                for (int j = row.Count; j < maxColumn; j++)
+                for (int j = row.Count; j < maxColumn && paddedCells < maxPaddedCells; j++, paddedCells++)
                 {
                     row.Add(new TableCell());
                 }
             }
         }
+
+        return paddedCells;
     }
 
     /// <summary>
     /// Normalizes the number of columns of this table by taking the amount of columns defined in the header
     /// and appending empty cells or removing extra cells as needed.
     /// </summary>
-    public void NormalizeUsingHeaderRow()
+    public void NormalizeUsingHeaderRow() => NormalizeUsingHeaderRow(MaxPaddedCells);
+
+    internal int NormalizeUsingHeaderRow(int maxPaddedCells)
     {
         if (this.Count == 0)
         {
-            return;
+            return 0;
         }
 
         var maxColumn = 0;
@@ -140,11 +151,12 @@ public class Table : ContainerBlock
             maxColumn = headerRow.Count;
         }
 
+        var paddedCells = 0;
         for (int i = 0; i < this.Count; i++)
         {
             if (this[i] is TableRow row)
             {
-                for (int j = row.Count; j < maxColumn; j++)
+                for (int j = row.Count; j < maxColumn && paddedCells < maxPaddedCells; j++, paddedCells++)
                 {
                     row.Add(new TableCell());
                 }
@@ -155,5 +167,7 @@ public class Table : ContainerBlock
                 }
             }
         }
+
+        return paddedCells;
     }
 }

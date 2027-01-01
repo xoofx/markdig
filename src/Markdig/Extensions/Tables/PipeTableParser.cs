@@ -19,6 +19,8 @@ namespace Markdig.Extensions.Tables;
 /// <seealso cref="IPostInlineProcessor" />
 public class PipeTableParser : InlineParser, IPostInlineProcessor
 {
+    private static readonly object _paddedCellsKey = new();
+
     private readonly LineBreakInlineParser _lineBreakParser;
 
     /// <summary>
@@ -608,15 +610,18 @@ public class PipeTableParser : InlineParser, IPostInlineProcessor
         // Clear cells when we are done
         cells.Clear();
 
-        // Normalize the table
-        if (Options.UseHeaderForColumnCount)
+        // Normalize the table, bounding the empty cells added by padding
+        // over the whole document, so many tables cannot add up past it.
+        if (state.Document.GetData(_paddedCellsKey)
+            is not int[] remainingPaddedCells)
         {
-            table.NormalizeUsingHeaderRow();
+            remainingPaddedCells = new[] { Table.MaxPaddedCells };
+            state.Document.SetData(_paddedCellsKey, remainingPaddedCells);
         }
-        else
-        {
-            table.NormalizeUsingMaxWidth();
-        }
+
+        remainingPaddedCells[0] -= Options.UseHeaderForColumnCount
+            ? table.NormalizeUsingHeaderRow(remainingPaddedCells[0])
+            : table.NormalizeUsingMaxWidth(remainingPaddedCells[0]);
 
         // Delimiter promotion can leave empty plain containers or whitespace in the root (e.g. a trailing lone
         // `|` after a row with emphasis). They are not a leading paragraph.
