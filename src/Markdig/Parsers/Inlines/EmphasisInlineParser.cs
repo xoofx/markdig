@@ -269,6 +269,8 @@ public class EmphasisInlineParser : InlineParser, IPostInlineProcessor
         for (int i = 0; i < delimiters.Count; i++)
         {
             var closeDelimiter = delimiters[i];
+            closeDelimiter.RunLength = closeDelimiter.DelimiterCount;
+
             // Skip delimiters not supported by this instance
             EmphasisDescriptor? emphasisDesc = emphasisMap![closeDelimiter.DelimiterChar];
             if (emphasisDesc is null)
@@ -284,14 +286,17 @@ public class EmphasisInlineParser : InlineParser, IPostInlineProcessor
                     // for the first matching potential opener (“matching” means same delimiter).
                     EmphasisDelimiterInline? openDelimiter = null;
                     int openDelimiterIndex = -1;
+                    // CommonMark rules 9 and 10 use whole runs. Extensions historically use the remaining delimiters.
+                    bool useRunLength = closeDelimiter.DelimiterChar is '*' or '_';
+                    int closeLength = useRunLength ? closeDelimiter.RunLength : closeDelimiter.DelimiterCount;
                     for (int j = i - 1; j >= 0; j--)
                     {
                         var previousOpenDelimiter = delimiters[j];
 
+                        int openLength = useRunLength ? previousOpenDelimiter.RunLength : previousOpenDelimiter.DelimiterCount;
                         var isOddMatch = ((closeDelimiter.Type & DelimiterType.Open) != 0 || (previousOpenDelimiter.Type & DelimiterType.Close) != 0) &&
-                                         previousOpenDelimiter.DelimiterCount != closeDelimiter.DelimiterCount &&
-                                         (previousOpenDelimiter.DelimiterCount + closeDelimiter.DelimiterCount) % 3 == 0 &&
-                                         (previousOpenDelimiter.DelimiterCount % 3 != 0 || closeDelimiter.DelimiterCount % 3 != 0);
+                                         (openLength + closeLength) % 3 == 0 &&
+                                         closeLength % 3 != 0;
 
                         if (previousOpenDelimiter.DelimiterChar == closeDelimiter.DelimiterChar &&
                             (previousOpenDelimiter.Type & DelimiterType.Open) != 0 &&

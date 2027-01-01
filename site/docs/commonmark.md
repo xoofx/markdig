@@ -58,6 +58,8 @@ Second line (backslash above)
 
 ## Emphasis and strong emphasis
 
+When matching `*` and `_`, the CommonMark multiple-of-three rule counts the original delimiter runs, even if some characters have already been matched.
+
 ```markdown
 *italic text* or _italic text_
 **bold text** or __bold text__
