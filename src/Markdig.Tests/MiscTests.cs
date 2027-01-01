@@ -727,6 +727,20 @@ Continued 3a</p>
         TestParser.TestSpec(markdown, expected);
     }
 
+    // Only an empty list item ends at the first blank line. An item with content on the line
+    // after the marker continues like any other item.
+    [TestCase("-\n  foo\n\n  bar", "<ul>\n<li>\n<p>foo</p>\n<p>bar</p>\n</li>\n</ul>\n")]
+    [TestCase("- \n  foo\n\n\n  bar", "<ul>\n<li>\n<p>foo</p>\n<p>bar</p>\n</li>\n</ul>\n")]
+    [TestCase("1.\n   foo\n\n   bar", "<ol>\n<li>\n<p>foo</p>\n<p>bar</p>\n</li>\n</ol>\n")]
+    [TestCase("-\n  ```\n  foo\n  ```\n\n  bar", "<ul>\n<li>\n<pre><code>foo\n</code></pre>\n<p>bar</p>\n</li>\n</ul>\n")]
+    [TestCase("-\n  - foo\n\n  bar", "<ul>\n<li>\n<ul>\n<li>foo</li>\n</ul>\n<p>bar</p>\n</li>\n</ul>\n")]
+    [TestCase("-\n  foo\n\n-\n\n  bar", "<ul>\n<li>\n<p>foo</p>\n</li>\n<li></li>\n</ul>\n<p>bar</p>\n")]
+    [TestCase("-\n  foo\n\n bar", "<ul>\n<li>foo</li>\n</ul>\n<p>bar</p>\n")]
+    public void TestListItemStartingWithBlankLine(string markdown, string expected)
+    {
+        TestParser.TestSpec(markdown, expected);
+    }
+
     // The lines of a setext heading are inline content like the lines of a paragraph,
     // so two or more trailing spaces make a hard line break.
     [TestCase("foo  \nbar\n---", "<h2>foo<br />\nbar</h2>\n")]
