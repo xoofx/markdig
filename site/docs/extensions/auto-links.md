@@ -30,7 +30,7 @@ Check out https://github.com/xoofx/markdig for more info.
 
 Visit www.example.com for details.
 
-In a [pipe table](tables.md), a link ends at the `|` of its cell, so the spaces around it are optional.
+In a [pipe table](tables.md), spaces around a link are optional. For example, `|https://example.com|next|` puts the link and `next` in separate cells. Escape a pipe inside a cell as `\|`.
 
 ## HTML output
 

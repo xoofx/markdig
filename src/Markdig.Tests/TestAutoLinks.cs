@@ -34,6 +34,7 @@ public class TestAutoLinks
     [TestCase("| https://a.com/b|c|", "https://a.com/b", "c")]
     [TestCase("|https://a.com|c|", "https://a.com", "c")]
     [TestCase("https://a.com/b|c", "https://a.com/b", "c")]
+    [TestCase("https://a.com/b\u00a0d|c", "https://a.com/b\u00a0d", "c")]
     [TestCase("|**https://a.com/b**|c|", "**https://a.com/b**", "c")]
     [TestCase("|(https://a.com/b_(c)).|c|", "(https://a.com/b_(c)).", "c")]
     [TestCase("|https://a.com/b|www.c.com|", "https://a.com/b", "www.c.com")]
@@ -66,11 +67,51 @@ public class TestAutoLinks
     [TestCase("a https://a.com/b|c d")]
     [TestCase("a\nhttps://a.com/b|c")]
     [TestCase("# https://a.com/b|c\n-|-")]
+    [TestCase("-|-\nSee https://a.com/b|c")]
+    [TestCase("https://a.com/b|c\n-::|-")]
+    [TestCase("a|b\n-|-\nhttps://a.com/b|c\nprose")]
+    [TestCase("https://a.com/b|c\r\nplain\r\na|b\r\n-|-")]
+    [TestCase("https://a.com/b|c\nx|y\n-|-")]
+    [TestCase("a|b\nx|y\n-|-\nsee https://a.com/b|c")]
     public void TestPipeOutsideTableStaysInLink(string markdown)
     {
         var pipeline = new MarkdownPipelineBuilder().UsePipeTables().UseAutoLinks().Build();
 
         Assert.That(Markdown.ToHtml(markdown, pipeline), Does.Contain("<a href=\"https://a.com/b%7Cc\">https://a.com/b|c</a>"));
+    }
+
+    [Test]
+    public void LinkInProseBeforeTableKeepsPipe()
+    {
+        var pipeline = new MarkdownPipelineBuilder().UsePipeTables().UseAutoLinks().Build();
+        var html = Markdown.ToHtml("https://a.com/b|c\r\nplain\r\na|b\r\n-|-\r\nhttps://a.com/d|e", pipeline);
+
+        Assert.That(html, Does.Contain("href=\"https://a.com/b%7Cc\""));
+        Assert.That(html, Does.Contain("<td><a href=\"https://a.com/d\">https://a.com/d</a></td>\n<td>e</td>"));
+    }
+
+    [Test]
+    public void EscapedPipeInGfmAutoLinkKeepsSourceSpan()
+    {
+        const string markdown = "a|b\n-|-\n|https://a.com/b\\|d|c|";
+        var pipeline = new MarkdownPipelineBuilder().UsePipeTables(new PipeTableOptions { UseGfmRules = true })
+            .UseAutoLinks().Build();
+        var link = Markdown.Parse(markdown, pipeline).Descendants<LinkInline>().Single();
+
+        Assert.That(link.Url, Is.EqualTo("https://a.com/b|d"));
+        Assert.That(markdown.Substring(link.Span.Start, link.Span.Length), Is.EqualTo("https://a.com/b\\|d"));
+        Assert.That(link.UrlSpan, Is.EqualTo(link.Span));
+    }
+
+    [Test]
+    public void EscapedPipeInGfmAutoLinkStaysInCellWhenNormalized()
+    {
+        const string markdown = "a|b\n-|-\n|https://a.com/b\\|d|c|";
+        var pipeline = new MarkdownPipelineBuilder().UsePipeTables(new PipeTableOptions { UseGfmRules = true })
+            .UseAutoLinks().Build();
+        var normalized = Markdown.Normalize(markdown, new Renderers.Normalize.NormalizeOptions { ExpandAutoLinks = false }, pipeline);
+
+        Assert.That(Markdown.ToHtml(normalized, pipeline), Is.EqualTo(Markdown.ToHtml(markdown, pipeline)));
     }
 
     [Test]

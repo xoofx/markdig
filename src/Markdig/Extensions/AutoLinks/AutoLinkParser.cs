@@ -142,13 +142,14 @@ public class AutoLinkParser : InlineParser
         // With the GFM rules each cell is a leaf block, otherwise the cells are made from the inlines of a paragraph
         return processor.Block!.Parser is GfmPipeTableParser
             ? processor.Inline is null
-            : processor.Inline is PipeTableDelimiterInline && IsInPipeTable(processor, slice.Text);
+            : processor.Inline is PipeTableDelimiterInline && IsInPipeTable(processor, slice);
     }
 
-    private bool IsInPipeTable(InlineProcessor processor, string text)
+    private bool IsInPipeTable(InlineProcessor processor, in StringSlice slice)
     {
         var state = GetState(processor);
-        return state.IsInPipeTable ??= processor.Parsers.FindExact<PipeTableParser>()?.IsTableExpected(processor, text) ?? false;
+        int start = state.TableStart ??= processor.Parsers.FindExact<PipeTableParser>()?.FindTableStart(processor, slice.Text) ?? int.MaxValue;
+        return slice.Start >= start;
     }
 
     /// <summary>
@@ -160,14 +161,14 @@ public class AutoLinkParser : InlineParser
         for (int i = slice.Start; i <= slice.End; i++)
         {
             char c = slice.Text[i];
-            if (c.IsWhitespace())
+            if (LinkHelper.IsEndOfUri(c, isAutoLink: true))
             {
                 break;
             }
 
             if (c == '|' && !isEscaped)
             {
-                return IsInPipeTable(processor, slice.Text) ? i - 1 : slice.End;
+                return IsInPipeTable(processor, slice) ? i - 1 : slice.End;
             }
 
             isEscaped = c == '\\' && !isEscaped;
@@ -288,7 +289,10 @@ public class AutoLinkParser : InlineParser
             _ => 0
         };
 
-        inline.Span.End = inline.Span.Start + link.Length - 1;
+        // A GFM cell may have removed pipe escapes before inline parsing.
+        inline.Span.End = processor.PreciseSourceLocation
+            ? processor.GetSourcePosition(startPosition + link.Length - 1)
+            : inline.Span.Start + link.Length - 1;
         inline.UrlSpan = inline.Span;
         inline.AppendChild(new LiteralInline()
         {
@@ -416,6 +420,6 @@ public class AutoLinkParser : InlineParser
 
         public bool IsInsideHtmlLink;
 
-        public bool? IsInPipeTable;
+        public int? TableStart;
     }
 }

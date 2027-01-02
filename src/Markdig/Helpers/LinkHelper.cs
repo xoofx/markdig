@@ -1151,7 +1151,7 @@ public static class LinkHelper
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool IsEndOfUri(char c, bool isAutoLink)
+    internal static bool IsEndOfUri(char c, bool isAutoLink)
     {
         return c == '\0' || c.IsSpaceOrTab() || c.IsControl() || (isAutoLink && c == '<'); // TODO: specs unclear. space is strict or relaxed? (includes tabs?)
     }
