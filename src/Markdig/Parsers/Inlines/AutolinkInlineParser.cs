@@ -37,6 +37,8 @@ public class AutolinkInlineParser : InlineParser
     /// </summary>
     public readonly AutolinkOptions Options;
 
+    internal override bool KeepsOpenContainers => GetType() == typeof(AutolinkInlineParser);
+
     /// <summary>
     /// Attempts to match the parser at the current position.
     /// </summary>

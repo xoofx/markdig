@@ -18,6 +18,9 @@ public class InlineParserList : ParserList<InlineParser, InlineProcessor>
     // The opening characters of all other parsers.
     private readonly SearchValues<char>? _otherOpeningCharacters;
 
+    // The opening characters of the parsers that may change the open containers, or null if a global parser may.
+    private readonly SearchValues<char>? _containerChangingCharacters;
+
     /// <summary>
     /// Initializes a new instance of the InlineParserList class.
     /// </summary>
@@ -39,9 +42,15 @@ public class InlineParserList : ParserList<InlineParser, InlineProcessor>
         {
             var searchingParsers = new List<InlineParser>();
             var otherOpeningCharacters = new List<char>();
+            var containerChangingCharacters = new List<char>();
             foreach (var openingChar in OpeningCharacters)
             {
                 var openingParsers = GetParsersForOpeningCharacter(openingChar)!;
+                if (!Array.TrueForAll(openingParsers, openingParser => openingParser.KeepsOpenContainers))
+                {
+                    containerChangingCharacters.Add(openingChar);
+                }
+
                 if (!Array.TrueForAll(openingParsers, openingParser => openingParser.CanSearchPossibleMatch))
                 {
                     otherOpeningCharacters.Add(openingChar);
@@ -57,6 +66,8 @@ public class InlineParserList : ParserList<InlineParser, InlineProcessor>
                 }
             }
 
+            _containerChangingCharacters = SearchValues.Create(containerChangingCharacters.ToArray());
+
             if (searchingParsers.Count > 0)
             {
                 _searchingParsers = searchingParsers.ToArray();
@@ -69,6 +80,16 @@ public class InlineParserList : ParserList<InlineParser, InlineProcessor>
     /// Gets the registered post inline processors.
     /// </summary>
     public IPostInlineProcessor[] PostInlineProcessors { get; private set; }
+
+    /// <summary>
+    /// Determines whether all the parsers tried at the specified character keep the open containers as they are.
+    /// </summary>
+    /// <param name="c">The character.</param>
+    /// <returns><c>true</c> if <see cref="InlineParser.KeepsOpenContainers"/> is <c>true</c> for all of them; <c>false</c> otherwise</returns>
+    internal bool KeepsOpenContainers(char c)
+    {
+        return _containerChangingCharacters is not null && !_containerChangingCharacters.Contains(c);
+    }
 
     /// <summary>
     /// Searches for an opening character like <see cref="ParserList{T, TState}.IndexOfOpeningCharacter"/>, skipping

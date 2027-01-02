@@ -285,6 +285,9 @@ public class InlineProcessor
         leafBlock.Lines.Release();
         int previousStart = -1;
 
+        ContainerInline lastContainer = Root;
+        int lastContainerDepth = 0;
+
         while (!text.IsEmpty)
         {
             // Security check so that the parser can't go into a crazy infinite loop if one extension is messing
@@ -295,6 +298,10 @@ public class InlineProcessor
             previousStart = text.Start;
 
             var c = text.CurrentChar;
+
+            // Decided before the parsers run, as a PostMatch can remove itself
+            bool keepsLastContainer = lastContainerDepth > 0 && IsBuiltInDelimiter(lastContainer)
+                && LiteralInlineParser.PostMatch is null && Parsers.KeepsOpenContainers(c);
 
             var textSaved = text;
             var parsers = Parsers.GetParsersForOpeningCharacter(c);
@@ -327,13 +334,21 @@ public class InlineProcessor
             LiteralInlineParser.Match(this, ref text, searchPossibleMatches: true);
 
             done:
+            // Search the deepest container from the last one found: walking all the open delimiters from the root for
+            // each inline is quadratic. The search restarts when the open containers may have changed.
+            if (!keepsLastContainer)
+            {
+                lastContainer = Block!.Inline!;
+                lastContainerDepth = 0;
+            }
+
             var nextInline = Inline;
             if (nextInline != null)
             {
                 if (nextInline.Parent is null)
                 {
                     // Get deepest container
-                    var container = FindLastContainer();
+                    var container = lastContainer = FindLastContainer(lastContainer, ref lastContainerDepth);
                     if (!ReferenceEquals(container, nextInline))
                     {
                         container.AppendChild(nextInline);
@@ -353,7 +368,7 @@ public class InlineProcessor
             else
             {
                 // Get deepest container
-                var container = FindLastContainer();
+                var container = lastContainer = FindLastContainer(lastContainer, ref lastContainerDepth);
 
                 Inline = container.LastChild is LeafInline ? container.LastChild : container;
                 if (Inline == Root)
@@ -481,7 +496,8 @@ public class InlineProcessor
             ThrowHelper.ArgumentException("Inline has already a parent", nameof(inline));
         }
 
-        var container = FindLastContainer();
+        int depth = 0;
+        var container = FindLastContainer(Block!.Inline!, ref depth);
         container.AppendChild(inline);
 
         if (ReferenceEquals(container, Root) && !inline.Span.IsEmpty)
@@ -509,10 +525,17 @@ public class InlineProcessor
         Inline = inline;
     }
 
-    private ContainerInline FindLastContainer()
+    // A derived container can override what happens when a child is added to it, e.g. close itself
+    private static bool IsBuiltInDelimiter(ContainerInline container)
     {
-        var container = Block!.Inline!;
-        for (int depth = 0; ; depth++)
+        var type = container.GetType();
+        return type == typeof(EmphasisDelimiterInline) || type == typeof(LinkDelimiterInline);
+    }
+
+    // Starts from an open container and its depth, which is updated to the depth of the container found
+    private static ContainerInline FindLastContainer(ContainerInline container, ref int depth)
+    {
+        for (; ; depth++)
         {
             Inline? lastChild = container.LastChild;
             if (lastChild is not null && lastChild.IsContainerInline && !lastChild.IsClosed)

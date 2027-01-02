@@ -34,4 +34,11 @@ public abstract class InlineParser : ParserBase<InlineProcessor>, IInlineParser<
     /// <param name="start">The start.</param>
     /// <param name="end">The end.</param>
     internal virtual int IndexOfPossibleMatch(string text, int start, int end) => start;
+
+    /// <summary>
+    /// Gets a value indicating whether <see cref="Match"/> never adds, moves, removes or closes an inline in the tree. It
+    /// may still set <see cref="InlineProcessor.Inline"/> or extend the text of a literal. A derived parser can override
+    /// <see cref="Match"/>, so an override must return <c>true</c> for its exact type only.
+    /// </summary>
+    internal virtual bool KeepsOpenContainers => false;
 }

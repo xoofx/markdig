@@ -21,6 +21,8 @@ public class EscapeInlineParser : InlineParser
         OpeningCharacters = ['\\'];
     }
 
+    internal override bool KeepsOpenContainers => GetType() == typeof(EscapeInlineParser);
+
     /// <summary>
     /// Attempts to match the parser at the current position.
     /// </summary>

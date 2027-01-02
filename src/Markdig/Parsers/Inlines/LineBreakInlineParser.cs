@@ -27,6 +27,8 @@ public class LineBreakInlineParser : InlineParser
     /// </summary>
     public bool EnableSoftAsHard { get; set; }
 
+    internal override bool KeepsOpenContainers => GetType() == typeof(LineBreakInlineParser);
+
     /// <summary>
     /// Attempts to match the parser at the current position.
     /// </summary>
