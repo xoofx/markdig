@@ -794,6 +794,22 @@ Continued 3a</p>
         TestParser.TestSpec(markdown, expected);
     }
 
+    // A blank line ends an empty list item, but any number of blank lines can separate two items of a list.
+    [TestCase("*\n\n* b", "<ul>\n<li></li>\n<li><p>b</p>\n</li>\n</ul>\n")]
+    [TestCase("*\n\n\n* b", "<ul>\n<li></li>\n<li><p>b</p>\n</li>\n</ul>\n")]
+    [TestCase("*\n  \n\t\n\n* b\n* c", "<ul>\n<li></li>\n<li><p>b</p>\n</li>\n<li><p>c</p>\n</li>\n</ul>\n")]
+    [TestCase("1.\n\n\n2. b", "<ol>\n<li></li>\n<li><p>b</p>\n</li>\n</ol>\n")]
+    [TestCase("- a\n-\n\n\n- c", "<ul>\n<li><p>a</p>\n</li>\n<li></li>\n<li><p>c</p>\n</li>\n</ul>\n")]
+    [TestCase("> -\n>\n>\n> - b", "<blockquote>\n<ul>\n<li></li>\n<li><p>b</p>\n</li>\n</ul>\n</blockquote>\n")]
+    [TestCase("- -\n\n\n  - b\n- c", "<ul>\n<li>\n<ul>\n<li></li>\n<li><p>b</p>\n</li>\n</ul>\n</li>\n<li>c</li>\n</ul>\n")]
+    [TestCase("-\n\n\n+ b", "<ul>\n<li></li>\n</ul>\n<ul>\n<li>b</li>\n</ul>\n")]
+    [TestCase("-\n\n\n  b", "<ul>\n<li></li>\n</ul>\n<p>b</p>\n")]
+    [TestCase("-\n\n\nb\n- c", "<ul>\n<li></li>\n</ul>\n<p>b</p>\n<ul>\n<li>c</li>\n</ul>\n")]
+    public void TestBlankLinesAfterEmptyListItem(string markdown, string expected)
+    {
+        TestParser.TestSpec(markdown, expected);
+    }
+
     // The lines of a setext heading are inline content like the lines of a paragraph,
     // so two or more trailing spaces make a hard line break.
     [TestCase("foo  \nbar\n---", "<h2>foo<br />\nbar</h2>\n")]

@@ -90,6 +90,24 @@ public class ListBlockParser : BlockParser
             return BlockState.Skip;
         }
 
+        // The blank line after an empty item closes the item, but more blank lines don't end the list
+        if (block is ListBlock { LastChild: { } lastItem } && processor.IsBlankLine)
+        {
+            if (processor.TrackTrivia)
+            {
+                // Keep the blank lines with the item, so they are written inside the containers of the list
+                lastItem.LinesAfter ??= new List<StringSlice>();
+                if (processor.TakeLinesBefore() is { } linesBefore)
+                {
+                    lastItem.LinesAfter.AddRange(linesBefore);
+                }
+
+                lastItem.LinesAfter.Add(new StringSlice(processor.Line.Text, processor.TriviaStart, processor.Start - 1, processor.Line.NewLine));
+            }
+
+            return BlockState.ContinueDiscard;
+        }
+
         // When both a thematic break and a list item are possible
         // interpretations of a line, the thematic break takes precedence.
         // A thematic break indented to the content of the current list item belongs to that item.
