@@ -2,6 +2,7 @@
 // This file is licensed under the BSD-Clause 2 license. 
 // See the license.txt file in the project root for more information.
 
+using Markdig.Helpers;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 
@@ -49,7 +50,59 @@ public class HeadingRenderer : NormalizeObjectRenderer<HeadingBlock>
         renderer.Write(' ');
         renderer.WriteLeafInline(obj);
 
+        // Only the last sequence is removed when parsing, so an additional one keeps the text
+        if (EndsWithClosingSequence(obj))
+        {
+            renderer.Write(" #");
+        }
+
         renderer.FinishBlock(renderer.Options.EmptyLineAfterHeading);
+    }
+
+    /// <summary>
+    /// Checks if the end of the text would be parsed as the optional closing sequence of an ATX heading.
+    /// </summary>
+    private static bool EndsWithClosingSequence(HeadingBlock heading)
+    {
+        // The text after an unmatched delimiter like '[' is inside of it
+        ContainerInline? container = heading.Inline;
+        while (container?.LastChild is DelimiterInline { LastChild: not null } delimiter)
+        {
+            container = delimiter;
+        }
+
+        bool hasSequence = false;
+        for (var inline = container?.LastChild; inline is not null; inline = inline.PreviousSibling)
+        {
+            if (inline is not LiteralInline literal)
+            {
+                return false;
+            }
+
+            var text = literal.Content.AsSpan();
+            for (int i = text.Length - 1; i >= 0; i--)
+            {
+                if (text[i] == '#')
+                {
+                    hasSequence = true;
+                }
+                else if (!text[i].IsSpaceOrTab())
+                {
+                    return false;
+                }
+                else if (hasSequence)
+                {
+                    return true;
+                }
+            }
+
+            if (literal.IsFirstCharacterEscaped)
+            {
+                return false;
+            }
+        }
+
+        return hasSequence && container == heading.Inline;
     }
 
     private static bool HasLineBreak(HeadingBlock heading)

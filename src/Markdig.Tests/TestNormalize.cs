@@ -288,6 +288,30 @@ public class TestNormalize
         AssertNormalizeKeepsHtml(input, expected, new MarkdownPipelineBuilder().Build());
     }
 
+    // Without an additional closing sequence, the one at the end of the text would be removed
+    [TestCase("C #\n===", "# C # #")]
+    [TestCase("a ##\n---", "## a ## #")]
+    [TestCase("# a # #", "# a # #")]
+    [TestCase("# a # ###", "# a # #")]
+    [TestCase("# # #", "# # #")]
+    [TestCase("# a\t##  ##", "# a\t## #")]
+    [TestCase("[a #\n===", "# [a # #")]
+    [TestCase("# a *b* # #", "# a *b* # #")]
+    [TestCase("> # a # #", "> # a # #")]
+    [TestCase("# a #", "# a")]
+    [TestCase("# a#", "# a#")]
+    [TestCase("# a \\#", "# a \\#")]
+    [TestCase("# a \\##", "# a \\##")]
+    [TestCase("# `a #`", "# `a #`")]
+    [TestCase("# *a #*", "# *a #*")]
+    [TestCase("# a # b", "# a # b")]
+    [TestCase("[#\n===", "# [#")]
+    [TestCase("# a &#35;", "# a &#35;")]
+    public void HeadingTextThatEndsWithAClosingSequence(string input, string expected)
+    {
+        AssertNormalizeKeepsHtml(input, expected, new MarkdownPipelineBuilder().Build());
+    }
+
     [Test]
     public void AutoIdentifiersDoNotEmitGeneratedLinkReferenceDefinitions()
     {
