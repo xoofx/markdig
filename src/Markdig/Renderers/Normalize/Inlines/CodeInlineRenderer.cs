@@ -94,13 +94,13 @@ public class CodeInlineRenderer : NormalizeObjectRenderer<CodeInline>
             return false;
         }
 
-        foreach (var inline in scope.Descendants<Inline>())
+        foreach (var descendant in scope.Descendants())
         {
-            if (inline == code)
+            if (descendant == code)
             {
                 break;
             }
-            if (inline is LiteralInline literal && literal.Content.AsSpan().IndexOf(code.Delimiter) >= 0)
+            if (descendant is LiteralInline literal && literal.Content.AsSpan().IndexOf(code.Delimiter) >= 0)
             {
                 return true;
             }
