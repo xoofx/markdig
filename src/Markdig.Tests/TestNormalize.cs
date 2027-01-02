@@ -137,6 +137,82 @@ public class TestNormalize
         AssertNormalizeKeepsHtml(input, expected, new MarkdownPipelineBuilder().Build());
     }
 
+    // Without the indent, the second line would start a block on its own
+    [TestCase("x\n    * a", "x\n    * a")]
+    [TestCase("x\n    - a", "x\n    - a")]
+    [TestCase("x\n    + a", "x\n    + a")]
+    [TestCase("x\n    1. a", "x\n    1. a")]
+    [TestCase("x\n    01) a", "x\n    01) a")]
+    [TestCase("x\n    > a", "x\n    > a")]
+    [TestCase("x\n    >", "x\n    >")]
+    [TestCase("x\n    # a", "x\n    # a")]
+    [TestCase("x\n    ###### a", "x\n    ###### a")]
+    [TestCase("x\n    #", "x\n    #")]
+    [TestCase("x\n    ```", "x\n    ```")]
+    [TestCase("x\n    ``` a", "x\n    ``` a")]
+    [TestCase("x\n    ~~~", "x\n    ~~~")]
+    [TestCase("x\n    ~~~ a`b", "x\n    ~~~ a`b")]
+    [TestCase("x\n    ---", "x\n    ---")]
+    [TestCase("x\n    -", "x\n    -")]
+    [TestCase("x\n    ===", "x\n    ===")]
+    [TestCase("x\n    * * *", "x\n    * * *")]
+    [TestCase("x\n    _ _ _", "x\n    _ _ _")]
+    [TestCase("x\n    <div>", "x\n    <div>")]
+    [TestCase("x\n    </div", "x\n    </div")]
+    [TestCase("x\n    <!-- a -->", "x\n    <!-- a -->")]
+    [TestCase("x\n    <?a", "x\n    <?a")]
+    [TestCase("x\n    <!a>", "x\n    <!a>")]
+    [TestCase("x\n    <![CDATA[a]]>", "x\n    <![CDATA[a]]>")]
+    [TestCase("x\n    <script>", "x\n    <script>")]
+    [TestCase("x  \n    - a", "x  \n    - a")]
+    [TestCase("x\\\n    - a", "x\\\n    - a")]
+    [TestCase("*x\n    - a*", "*x\n    - a*")]
+    [TestCase("x\n    - *a*", "x\n    - *a*")]
+    [TestCase("> x\n>     - a", "> x\n>     - a")]
+    [TestCase("- x\n      - a", "- x\n      - a")]
+    [TestCase("x\n\t# a", "x\n    # a")]
+    [TestCase("x\n          - a", "x\n    - a")]
+    [TestCase("> x\n    - a", "> x\n>     - a")]
+    [TestCase("- x\n      # a\ny", "- x\n      # a\n  y")]
+    public void ParagraphLinesThatWouldStartABlockAreIndented(string input, string expected)
+    {
+        AssertNormalizeKeepsHtml(input, expected, new MarkdownPipelineBuilder().Build());
+    }
+
+    [TestCase("x\n    *", "x\n*")]
+    [TestCase("x\n    +", "x\n+")]
+    [TestCase("x\n    -a", "x\n-a")]
+    [TestCase("x\n    1.", "x\n1.")]
+    [TestCase("x\n    2. a", "x\n2. a")]
+    [TestCase("x\n    10. a", "x\n10. a")]
+    [TestCase("x\n    1.a", "x\n1.a")]
+    [TestCase("x\n    #a", "x\n#a")]
+    [TestCase("x\n    ####### a", "x\n####### a")]
+    [TestCase("x\n    ``", "x\n``")]
+    [TestCase("x\n    ``` a`", "x\n``` a`")]
+    [TestCase("x\n    ~~", "x\n~~")]
+    [TestCase("x\n    = a", "x\n= a")]
+    [TestCase("x\n    --a", "x\n--a")]
+    [TestCase("x\n    __", "x\n__")]
+    [TestCase("x\n    _ _", "x\n_ _")]
+    [TestCase("x\n    <a>", "x\n<a>")]
+    [TestCase("x\n    <div]", "x\n<div]")]
+    [TestCase("x\n    <divx>", "x\n<divx>")]
+    [TestCase("x\n    <", "x\n<")]
+    [TestCase("x\n    \\- a", "x\n\\- a")]
+    [TestCase("x\n    \\# a", "x\n\\# a")]
+    [TestCase("x\n    \\> a", "x\n\\> a")]
+    [TestCase("x\n    \\---", "x\n\\---")]
+    [TestCase("x\n    a - b", "x\na - b")]
+    [TestCase("x\n    *** *a*** b", "x\n*** *a*** b")]
+    [TestCase("*x\n    -*", "*x\n-*")]
+    [TestCase("x\n    --\\\ny", "x\n--\\\ny")]
+    [TestCase("*x\n    **", "*x\n**")]
+    public void OtherParagraphLinesAreNotIndented(string input, string expected)
+    {
+        AssertNormalizeKeepsHtml(input, expected, new MarkdownPipelineBuilder().Build());
+    }
+
     [Test]
     public void FencedCodeBlockWithoutFenceLengthGetsThreeFenceCharacters()
     {

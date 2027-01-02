@@ -101,6 +101,17 @@ public class HtmlBlockParser : BlockParser
 
     private BlockState TryParseTagType16(BlockProcessor state, StringSlice line, int startColumn, int startPosition)
     {
+        return TryGetInterruptingType(line, out var type) ? CreateHtmlBlock(state, type, startColumn, startPosition) : BlockState.None;
+    }
+
+    /// <summary>
+    /// Tries to get the type of the HTML block that starts on a line and can interrupt a paragraph.
+    /// </summary>
+    /// <param name="line">The line after its first '&lt;'.</param>
+    /// <param name="type">The type of the HTML block.</param>
+    internal static bool TryGetInterruptingType(StringSlice line, out HtmlBlockType type)
+    {
+        type = HtmlBlockType.InterruptingBlock;
         char c;
         c = line.CurrentChar;
         if (c == '!')
@@ -108,23 +119,27 @@ public class HtmlBlockParser : BlockParser
             c = line.NextChar();
             if (c == '-' && line.PeekChar() == '-')
             {
-                return CreateHtmlBlock(state, HtmlBlockType.Comment, startColumn, startPosition); // group 2
+                type = HtmlBlockType.Comment; // group 2
+                return true;
             }
             if (c.IsAlpha())
             {
-                return CreateHtmlBlock(state, HtmlBlockType.DocumentType, startColumn, startPosition); // group 4
+                type = HtmlBlockType.DocumentType; // group 4
+                return true;
             }
             if (c == '[' && line.Match("CDATA[", 1))
             {
-                return CreateHtmlBlock(state, HtmlBlockType.CData, startColumn, startPosition); // group 5
+                type = HtmlBlockType.CData; // group 5
+                return true;
             }
 
-            return BlockState.None;
+            return false;
         }
 
         if (c == '?')
         {
-            return CreateHtmlBlock(state, HtmlBlockType.ProcessingInstruction, startColumn, startPosition); // group 3
+            type = HtmlBlockType.ProcessingInstruction; // group 3
+            return true;
         }
 
         var hasLeadingClose = c == '/';
@@ -147,17 +162,17 @@ public class HtmlBlockParser : BlockParser
 
         if (!(c == '>' || (c == '/' && line.PeekChar() == '>') || c.IsSpaceOrTab() || c == '\0'))
         {
-            return BlockState.None;
+            return false;
         }
 
         if (count == 0)
         {
-            return BlockState.None;
+            return false;
         }
 
         if (!HtmlTags.TryMatchExact(tag.Slice(0, count), out var match))
         {
-            return BlockState.None;
+            return false;
         }
 
         int tagIndex = match.Value;
@@ -167,12 +182,13 @@ public class HtmlBlockParser : BlockParser
         {
             if (c == '/' || hasLeadingClose)
             {
-                return BlockState.None;
+                return false;
             }
-            return CreateHtmlBlock(state, HtmlBlockType.ScriptPreOrStyle, startColumn, startPosition);
+            type = HtmlBlockType.ScriptPreOrStyle;
+            return true;
         }
 
-        return CreateHtmlBlock(state, HtmlBlockType.InterruptingBlock, startColumn, startPosition);
+        return true;
     }
 
     private const string EndOfComment = "-->";
