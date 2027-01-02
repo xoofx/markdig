@@ -85,3 +85,32 @@ public static class LinkReferenceDefinitionExtensions
         return document.GetData(DocumentKey) as LinkReferenceDefinitionGroup;
     }
 }
+
+/// <summary>
+/// Bounds the total size added by expanding definitions, as in cmark:
+/// at most the document size, and always at least 100,000 characters.
+/// Past the budget a definition is no longer resolved and stays as text.
+/// </summary>
+internal static class ReferenceExpansionBudget
+{
+    internal static void Initialize(MarkdownDocument document, int documentSize)
+    {
+        document.RemainingReferenceExpansion = Math.Max(documentSize, 100_000);
+    }
+
+    internal static bool TryCharge(MarkdownDocument document, int size)
+    {
+        if (size <= 0 || document.RemainingReferenceExpansion < 0)
+        {
+            return true;
+        }
+
+        if (size > document.RemainingReferenceExpansion)
+        {
+            return false;
+        }
+
+        document.RemainingReferenceExpansion -= size;
+        return true;
+    }
+}

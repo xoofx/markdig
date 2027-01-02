@@ -144,6 +144,14 @@ public class LinkInlineParser : InlineParser
             return false;
         }
 
+        // Every use writes the address and title out again, so charge
+        // their length against the document budget.
+        var expansionSize = (linkRef.Url?.Length ?? 0) + (linkRef.Title?.Length ?? 0);
+        if (!ReferenceExpansionBudget.TryCharge(state.Document, expansionSize))
+        {
+            return false;
+        }
+
         Inline? link = null;
         // Try to use a callback directly defined on the LinkReferenceDefinition
         if (linkRef.CreateLinkInline != null)

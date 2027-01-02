@@ -69,6 +69,10 @@ public static class MarkdownParser
             BlockProcessor.Release(blockProcessor);
         }
 
+        // Limit the total size that reference links and abbreviations add
+        // to the document size, to avoid superlinear growth.
+        ReferenceExpansionBudget.Initialize(document, text.Length);
+
         var inlineProcessor = InlineProcessor.Rent(document, pipeline.InlineParsers, pipeline.PreciseSourceLocation, context, pipeline.TrackTrivia);
         inlineProcessor.DebugLog = pipeline.DebugLog;
         try
