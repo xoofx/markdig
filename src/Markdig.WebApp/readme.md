@@ -8,7 +8,7 @@ Editing a GitHub release does not trigger a second deployment.
 
 ## One-time setup
 
-1. In **Settings → Environments**, create `markdig-webapp`. Under **Deployment branches and tags**,
+1. In **Settings → Environments**, create or select `production`. Under **Deployment branches and tags**,
    select **Selected branches and tags** and add only a **Tag** rule for `*.*.*`.
    Restrict creation and updates of release tags to trusted maintainers using a repository ruleset.
    The Azure identity trusts this environment, so configure these protections before granting it access.
@@ -25,7 +25,7 @@ $app = az webapp show -g $group -n markdig --query '{id:id,location:location}' -
 $identity = az identity create -g $group -n $name --location $app.location -o json | ConvertFrom-Json
 az identity federated-credential create -g $group --identity-name $name --name github-markdig-webapp `
     --issuer https://token.actions.githubusercontent.com `
-    --subject 'repo:xoofx/markdig:environment:markdig-webapp' `
+    --subject 'repo:xoofx/markdig:environment:production' `
     --audiences api://AzureADTokenExchange -o none
 az role assignment create --role 'Website Contributor' --scope $app.id `
     --assignee-object-id $identity.principalId --assignee-principal-type ServicePrincipal -o none
@@ -35,7 +35,7 @@ az role assignment create --role 'Website Contributor' --scope $app.id `
 "AZURE_SUBSCRIPTION_ID=$(az account show --query id -o tsv)"
 ```
 
-3. Add the three printed values as **Environment secrets** in `markdig-webapp`.
+3. Add the three printed values as **Environment secrets** in `production`.
    GitHub Actions uses OpenID Connect; no client secret or publish profile is needed.
 
 ## Verification and retry

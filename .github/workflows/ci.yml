@@ -45,7 +45,7 @@ jobs:
       contents: read
       id-token: write
     environment:
-      name: markdig-webapp
+      name: production
       url: https://markdig.azurewebsites.net/api/health
     concurrency: markdig-webapp
     steps:
