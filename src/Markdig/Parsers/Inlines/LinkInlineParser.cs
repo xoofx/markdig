@@ -137,6 +137,13 @@ public class LinkInlineParser : InlineParser
             return false;
         }
 
+        // A definition that requires its own brackets (such as a footnote) cannot
+        // be targeted by a full reference link like [text][^label].
+        if (localLabel == LocalLabel.Local && !linkRef.AllowFullReference)
+        {
+            return false;
+        }
+
         // An implicit definition must not hijack a bracket nested inside a
         // still-open link, which would break the outer one.
         if (!linkRef.AllowResolutionInsideOpenLink && HasActiveAncestorLink(parent))
@@ -351,7 +358,9 @@ public class LinkInlineParser : InlineParser
         }
 
         string? labelKey = label is null ? null : LinkHelper.GetLabelKey(openParent, label);
-        if (label != null || LinkHelper.TryParseLabel(ref text, true, out label, out labelSpan, out labelKey))
+        // Only a full reference reads a second label. A collapsed reference whose own label
+        // is undefined must not take the brackets that follow it, as in [nope][][^1].
+        if (label != null || (localLabel == LocalLabel.Local && LinkHelper.TryParseLabel(ref text, true, out label, out labelSpan, out labelKey)))
         {
             var labelWithTrivia = new SourceSpan(labelSpan.Start, labelSpan.End);
             if (isLabelSpanLocal)
@@ -367,6 +376,23 @@ public class LinkInlineParser : InlineParser
                 {
                     MarkParentAsInactive(parentDelimiter);
                 }
+                return true;
+            }
+        }
+
+        // If a full reference [label][...] did not resolve, still resolve [label] as a
+        // shortcut when its own definition cannot be targeted by a full reference (e.g. [^1][^2]).
+        if (localLabel == LocalLabel.Local && !openParent.IsImage && openParent.Label is not null)
+        {
+            text = savedText;
+            var openLabelKey = LinkHelper.GetLabelKey(openParent, openParent.Label);
+            if (inlineState.Document.GetLinkReferenceDefinitionGroupOrNull() is { } references &&
+                references.TryGetParsed(openParent.Label, openLabelKey, out var openLinkRef) &&
+                !openLinkRef.AllowFullReference &&
+                ProcessLinkReference(inlineState, text, openParent.Label, openLabelKey, SourceSpan.Empty, isShortcut: true, inlineState.GetSourcePositionFromLocalSpan(SourceSpan.Empty), openParent, inlineState.GetSourcePosition(text.Start - 1), LocalLabel.None))
+            {
+                openParent.Remove();
+                MarkParentAsInactive(parentDelimiter);
                 return true;
             }
         }

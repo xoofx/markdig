@@ -35,6 +35,7 @@ public class LinkReferenceDefinition : LeafBlock
     {
         IsOpen = false;
         AllowResolutionInsideOpenLink = true;
+        AllowFullReference = true;
     }
 
     /// <summary>
@@ -146,6 +147,15 @@ public class LinkReferenceDefinition : LeafBlock
     /// cannot contain links". Implicitly generated ones can initialize it to <c>false</c>.
     /// </remarks>
     internal bool AllowResolutionInsideOpenLink { get; private protected init; }
+
+    /// <summary>
+    /// Gets whether this definition may be referenced by a full reference link (<c>[text][label]</c>).
+    /// </summary>
+    /// <remarks>
+    /// <c>true</c> for standard link reference definitions. Definitions such as footnotes that can
+    /// only be referenced by their own brackets initialize it to <c>false</c>.
+    /// </remarks>
+    internal bool AllowFullReference { get; private protected init; }
 
     /// <summary>
     /// Tries to the parse the specified text into a definition.
