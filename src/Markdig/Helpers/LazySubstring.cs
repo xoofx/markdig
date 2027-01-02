@@ -21,7 +21,8 @@ internal struct LazySubstring
 
     public LazySubstring(string text, int offset, int length)
     {
-        Debug.Assert((ulong)offset + (ulong)length <= (ulong)text.Length, $"{offset}-{length} in {text}");
+        // An interpolated assertion message copies the whole input for every slice on .NET Standard.
+        Debug.Assert((ulong)offset + (ulong)length <= (ulong)text.Length);
         _text = text;
         Offset = offset;
         Length = length;

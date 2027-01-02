@@ -18,6 +18,11 @@ public class LiteralInlineRenderer : NormalizeObjectRenderer<LiteralInline>
     /// </summary>
     protected override void Write(NormalizeRenderer renderer, LiteralInline obj)
     {
+        if (!renderer.HasLiteralBacktick && obj.Content.AsSpan().IndexOf('`') >= 0)
+        {
+            renderer.HasLiteralBacktick = true;
+        }
+
         if (obj.IsFirstCharacterEscaped && obj.Content.Length > 0 && obj.Content[obj.Content.Start].IsAsciiPunctuation()
             && !(renderer.EscapeTablePipes && obj.Content.CurrentChar is '|' or '\\'))
         {

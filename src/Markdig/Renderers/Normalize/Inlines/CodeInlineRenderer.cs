@@ -18,6 +18,7 @@ public class CodeInlineRenderer : NormalizeObjectRenderer<CodeInline>
     protected override void Write(NormalizeRenderer renderer, CodeInline obj)
     {
         var delimiterCount = 0;
+        bool isParsedCountValid = obj.DelimiterCount > 0;
         string content = renderer.EscapeTablePipes ? obj.Content.Replace("|", "\\|") : obj.Content;
         for (var i = 0; i < content.Length; i++)
         {
@@ -33,9 +34,18 @@ public class CodeInlineRenderer : NormalizeObjectRenderer<CodeInline>
 
             if (delimiterCount < count)
                 delimiterCount = count;
+            if (count == obj.DelimiterCount)
+                isParsedCountValid = false;
+        }
+        delimiterCount++;
+
+        // Delimiters of another length could match backticks in the text before the code
+        if (isParsedCountValid && obj.Delimiter == '`' && renderer.HasLiteralBacktick)
+        {
+            delimiterCount = obj.DelimiterCount;
         }
 
-        renderer.Write(obj.Delimiter, delimiterCount + 1);
+        renderer.Write(obj.Delimiter, delimiterCount);
         if (content.Length != 0)
         {
             // Parsing strips one space from each end only when both are present
@@ -59,6 +69,6 @@ public class CodeInlineRenderer : NormalizeObjectRenderer<CodeInline>
         {
             renderer.Write(' ');
         }
-        renderer.Write(obj.Delimiter, delimiterCount + 1);
+        renderer.Write(obj.Delimiter, delimiterCount);
     }
 }

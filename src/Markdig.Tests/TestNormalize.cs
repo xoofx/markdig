@@ -773,6 +773,61 @@ asdf
         AssertNormalizeKeepsHtml(input, input, new MarkdownPipelineBuilder().Build());
     }
 
+    // Shorter or longer delimiters would match the backticks in the text before the code
+    [TestCase("a ` and ``b``", "a ` and ``b``")]
+    [TestCase("``` `a``b`", "``` `a``b`")]
+    [TestCase("*a `* ``b``", "*a `* ``b``")]
+    [TestCase("[a `](b) ``c``", "[a `](b) ``c``")]
+    [TestCase("a `\n``b``", "a `\n``b``")]
+    [TestCase("[` ``b``", "[` ``b``")]
+    [TestCase("``a`` `", "`a` `")]
+    [TestCase("`a` ``b``", "`a` `b`")]
+    [TestCase("a ``b``", "a `b`")]
+    [TestCase("a `\n\n``b``", "a `\n\n`b`")]
+    [TestCase("a `\n\n# ``b``", "a `\n\n# `b`")]
+    public void CodeInlineAfterBacktickKeepsDelimiters(string input, string expected)
+    {
+        AssertNormalizeKeepsHtml(input, expected, new MarkdownPipelineBuilder().Build());
+    }
+
+    [Test]
+    public void NormalizingManyCodeSpansDoesNotRescanTheParagraph()
+    {
+        static long RenderAllocations(int count)
+        {
+            var document = Markdown.Parse(string.Join(" ", Enumerable.Repeat("``x``", count)));
+            using var writer = new StringWriter();
+            var renderer = new NormalizeRenderer(writer);
+
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            renderer.Render(document);
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+            Assert.That(writer.ToString(), Is.EqualTo(string.Join(" ", Enumerable.Repeat("`x`", count))));
+            return allocated;
+        }
+
+        // Four times as many spans should cost about 4x, not 16x from walking every prefix.
+        var baseline = RenderAllocations(250);
+        Assert.That(RenderAllocations(1000), Is.LessThan(8 * baseline));
+    }
+
+    [Test]
+    public void GfmTableCellsHaveIndependentCodeDelimiters()
+    {
+        var pipeline = new MarkdownPipelineBuilder().UsePipeTables(new PipeTableOptions { UseGfmRules = true }).Build();
+        AssertNormalizeKeepsHtml("| ` | ``x`` |\n| --- | --- |", "| ` | `x` |\n| --- | --- |", pipeline);
+    }
+
+    [TestCase("a `\n\n| a | ``b`` |\n| --- | --- |", "a `\n\n| a | `b` |\n| --- | --- |")]
+    [TestCase("| ` | ``x`` |\n| --- | --- |\n| a | b |", "| ` | ``x`` |\n| --- | --- |\n| a | b |")]
+    [TestCase("| a | ` |\n| --- | --- |\n| ``x`` | b |", "| a | ` |\n| --- | --- |\n| ``x`` | b |")]
+    [TestCase("| a | ``x`` |\n| --- | --- |\n| a | b |", "| a | `x` |\n| --- | --- |\n| a | b |")]
+    public void CodeInlineAfterBacktickInPipeTableKeepsDelimiters(string input, string expected)
+    {
+        AssertNormalizeKeepsHtml(input, expected, new MarkdownPipelineBuilder().UsePipeTables().Build());
+    }
+
     [Test]
     public void EmphasisInline()
     {
