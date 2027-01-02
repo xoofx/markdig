@@ -301,7 +301,7 @@ public class InlineProcessor
 
             // Decided before the parsers run, as a PostMatch can remove itself
             bool keepsLastContainer = lastContainerDepth > 0 && IsBuiltInDelimiter(lastContainer)
-                && LiteralInlineParser.PostMatch is null && Parsers.KeepsOpenContainers(c);
+                && LiteralInlineParser.PostMatch is null && Parsers.GlobalParsers is null;
 
             var textSaved = text;
             var parsers = Parsers.GetParsersForOpeningCharacter(c);
@@ -309,8 +309,12 @@ public class InlineProcessor
             {
                 for (int i = 0; i < parsers.Length; i++)
                 {
+                    // The dispatch array is mutable. Check the actual parser before calling
+                    // it, since even a failed match can change the open containers.
+                    var parser = parsers[i];
+                    keepsLastContainer = keepsLastContainer && parser.KeepsOpenContainers;
                     text = textSaved;
-                    if (parsers[i].Match(this, ref text))
+                    if (parser.Match(this, ref text))
                     {
                         goto done;
                     }

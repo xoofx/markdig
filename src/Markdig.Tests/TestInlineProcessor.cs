@@ -58,6 +58,13 @@ public sealed class TestInlineProcessor
         AssertSameSyntaxTreeAsFromRoot<PostMatchInlineParser>(markdown);
     }
 
+    [TestCase("@ *a&b")]
+    [TestCase("@ *a&amp;b")]
+    public void TestLastContainerSearchAfterOpeningParserIsReplaced(string markdown)
+    {
+        AssertSameSyntaxTreeAsFromRoot<ReplacingInlineParser>(markdown);
+    }
+
     [Test]
     public void TestManyPipeTableRowsWithEmphasis()
     {
@@ -158,6 +165,31 @@ public sealed class TestInlineProcessor
             slice.SkipChar();
             processor.Inline = new LiteralInline("@");
             return true;
+        }
+    }
+
+    private sealed class ReplacingInlineParser : InlineParser
+    {
+        public ReplacingInlineParser()
+        {
+            OpeningCharacters = ['@'];
+        }
+
+        public override bool Match(InlineProcessor processor, ref StringSlice slice)
+        {
+            processor.Parsers.GetParsersForOpeningCharacter('&')![0] = new ReplacingEntityParser();
+            return false;
+        }
+    }
+
+    private sealed class ReplacingEntityParser : Parsers.Inlines.HtmlEntityParser
+    {
+        public override bool Match(InlineProcessor processor, ref StringSlice slice)
+        {
+            // The old container is gone even if the entity match fails and a literal is emitted.
+            processor.Inline?.FirstParentOfType<DelimiterInline>()?.Remove();
+            processor.Inline = null;
+            return base.Match(processor, ref slice);
         }
     }
 
