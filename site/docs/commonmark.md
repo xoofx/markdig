@@ -44,6 +44,8 @@ This is the second paragraph. This sentence
 continues on the next line but renders inline.
 ```
 
+`Markdown.Normalize` indents continuation lines that would otherwise start a different block, such as a list or a heading.
+
 ## Line breaks
 
 To create a hard line break within a paragraph, end a line with **two or more spaces** or a backslash `\`:
