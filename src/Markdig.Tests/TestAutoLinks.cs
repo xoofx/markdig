@@ -353,4 +353,17 @@ public class TestAutoLinks
 
         public override bool Match(InlineProcessor processor, ref StringSlice slice) => false;
     }
+
+    // A "tel:" with no number must stay text instead of becoming an empty link.
+    [Test]
+    [TestCase("*tel:*", "<p><em>tel:</em></p>\n")]
+    [TestCase("_tel:_", "<p><em>tel:</em></p>\n")]
+    [TestCase("**tel:**", "<p><strong>tel:</strong></p>\n")]
+    [TestCase("*tel:123*", "<p><em><a href=\"tel:123\">123</a></em></p>\n")]
+    public void TelWithoutNumberInsideEmphasisStaysText(string markdown, string expected)
+    {
+        var pipeline = new MarkdownPipelineBuilder().UseAutoLinks().Build();
+
+        Assert.That(Markdown.ToHtml(markdown, pipeline), Is.EqualTo(expected));
+    }
 }

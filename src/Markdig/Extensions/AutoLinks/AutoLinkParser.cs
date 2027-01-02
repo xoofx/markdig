@@ -190,7 +190,8 @@ public class AutoLinkParser : InlineParser
                 break;
 
             case 't':
-                if (string.Equals(link, "tel", StringComparison.Ordinal))
+                if (string.Equals(link, "tel", StringComparison.Ordinal) ||
+                    string.Equals(link, "tel:", StringComparison.Ordinal))
                 {
                     return false;
                 }
