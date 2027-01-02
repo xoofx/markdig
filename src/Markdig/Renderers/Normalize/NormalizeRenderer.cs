@@ -59,6 +59,9 @@ public class NormalizeRenderer : TextRendererBase<NormalizeRenderer>
     // Raw inline content must escape pipes when emitted inside a GFM table.
     internal bool EscapeTablePipes { get; set; }
 
+    // A literal backtick earlier in the current inline scope may match a shortened code delimiter.
+    internal bool HasLiteralBacktick { get; set; }
+
     /// <summary>
     /// Performs the finish block operation.
     /// </summary>

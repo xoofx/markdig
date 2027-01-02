@@ -27,6 +27,8 @@ public class HeadingRenderer : NormalizeObjectRenderer<HeadingBlock>
     /// </summary>
     protected override void Write(NormalizeRenderer renderer, HeadingBlock obj)
     {
+        renderer.HasLiteralBacktick = false;
+
         // An ATX heading cannot span several lines: only a setext heading keeps the line breaks
         if (obj.Level is 1 or 2 && HasLineBreak(obj))
         {

@@ -19,6 +19,7 @@ public class NormalizeTableRenderer : NormalizeObjectRenderer<Table>
     protected override void Write(NormalizeRenderer renderer, Table obj)
     {
         renderer.EnsureLine();
+        renderer.HasLiteralBacktick = false;
 
         bool firstRow = true;
 

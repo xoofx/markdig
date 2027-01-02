@@ -679,11 +679,35 @@ asdf
     [TestCase("``a`` `", "`a` `")]
     [TestCase("`a` ``b``", "`a` `b`")]
     [TestCase("a ``b``", "a `b`")]
+    [TestCase("a `\n\n``b``", "a `\n\n`b`")]
+    [TestCase("a `\n\n# ``b``", "a `\n\n# `b`")]
     public void CodeInlineAfterBacktickKeepsDelimiters(string input, string expected)
     {
         AssertNormalizeKeepsHtml(input, expected, new MarkdownPipelineBuilder().Build());
     }
 
+    [Test]
+    public void NormalizingManyCodeSpansDoesNotRescanTheParagraph()
+    {
+        const int count = 1000;
+        var markdown = string.Join(" ", Enumerable.Repeat("``x``", count));
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var normalized = Markdown.Normalize(markdown);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.That(normalized, Is.EqualTo(string.Join(" ", Enumerable.Repeat("`x`", count))));
+        Assert.That(allocated, Is.LessThan(5_000_000));
+    }
+
+    [Test]
+    public void GfmTableCellsHaveIndependentCodeDelimiters()
+    {
+        var pipeline = new MarkdownPipelineBuilder().UsePipeTables(new PipeTableOptions { UseGfmRules = true }).Build();
+        AssertNormalizeKeepsHtml("| ` | ``x`` |\n| --- | --- |", "| ` | `x` |\n| --- | --- |", pipeline);
+    }
+
+    [TestCase("a `\n\n| a | ``b`` |\n| --- | --- |", "a `\n\n| a | `b` |\n| --- | --- |")]
     [TestCase("| ` | ``x`` |\n| --- | --- |\n| a | b |", "| ` | ``x`` |\n| --- | --- |\n| a | b |")]
     [TestCase("| a | ` |\n| --- | --- |\n| ``x`` | b |", "| a | ` |\n| --- | --- |\n| ``x`` | b |")]
     [TestCase("| a | ``x`` |\n| --- | --- |\n| a | b |", "| a | `x` |\n| --- | --- |\n| a | b |")]

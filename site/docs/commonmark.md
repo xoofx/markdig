@@ -128,7 +128,7 @@ If the code starts or ends with a backtick, use a longer delimiter and pad both 
 `` `name ``
 ```
 
-The code above starts with a literal backtick. Markdown removes one space from each end when both are present, unless the span contains only spaces. `Markdown.Normalize` keeps the padding needed to preserve the code.
+The code above starts with a literal backtick. Markdown removes one space from each end when both are present, unless the span contains only spaces. `Markdown.Normalize` keeps the padding needed to preserve the code. It also keeps the original delimiter length when changing it could pair the code with an earlier literal backtick.
 
 ### Fenced code blocks
 
