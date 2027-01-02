@@ -47,6 +47,8 @@ public class HtmlEntityParser : InlineParser
         return literal != null;
     }
 
+    internal override bool KeepsOpenContainers => GetType() == typeof(HtmlEntityParser);
+
     /// <summary>
     /// Attempts to match the parser at the current position.
     /// </summary>

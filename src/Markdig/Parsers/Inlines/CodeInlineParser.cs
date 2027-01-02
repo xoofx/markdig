@@ -25,6 +25,8 @@ public class CodeInlineParser : InlineParser
         OpeningCharacters = ['`'];
     }
 
+    internal override bool KeepsOpenContainers => GetType() == typeof(CodeInlineParser);
+
     /// <summary>
     /// Attempts to match the parser at the current position.
     /// </summary>

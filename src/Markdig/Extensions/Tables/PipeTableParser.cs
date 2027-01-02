@@ -40,6 +40,8 @@ public class PipeTableParser : InlineParser, IPostInlineProcessor
     /// </summary>
     public PipeTableOptions Options { get; }
 
+    internal override bool KeepsOpenContainers => GetType() == typeof(PipeTableParser) && _lineBreakParser.KeepsOpenContainers;
+
     /// <summary>
     /// Attempts to match the parser at the current position.
     /// </summary>

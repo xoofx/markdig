@@ -154,6 +154,8 @@ public class EmphasisInlineParser : InlineParser, IPostInlineProcessor
         return true;
     }
 
+    internal override bool KeepsOpenContainers => GetType() == typeof(EmphasisInlineParser);
+
     /// <summary>
     /// Attempts to match the parser at the current position.
     /// </summary>

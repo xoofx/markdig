@@ -44,6 +44,8 @@ public class AutoLinkParser : InlineParser
 
     private readonly SearchValues<char> _validPreviousCharacters;
 
+    internal override bool KeepsOpenContainers => GetType() == typeof(AutoLinkParser);
+
     /// <summary>
     /// Attempts to match the parser at the current position.
     /// </summary>
