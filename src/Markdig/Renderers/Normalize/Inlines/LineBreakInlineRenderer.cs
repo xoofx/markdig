@@ -57,6 +57,14 @@ public class LineBreakInlineRenderer : NormalizeObjectRenderer<LineBreakInline>
                 break;
             }
 
+            // Most continuation lines are plain text. Check the slice before allocating a string.
+            const string markers = "#>-+*=_`~<01";
+            if (line is null && inline is LiteralInline first && !first.Content.IsEmpty
+                && (first.IsFirstCharacterEscaped || !markers.Contains(first.Content.CurrentChar)))
+            {
+                break;
+            }
+
             string text = inline switch
             {
                 LiteralInline literal => literal.IsFirstCharacterEscaped ? "\\" + literal.Content : literal.Content.ToString(),
@@ -72,7 +80,7 @@ public class LineBreakInlineRenderer : NormalizeObjectRenderer<LineBreakInline>
                 {
                     continue;
                 }
-                if (!"#>-+*=_`~<01".Contains(text[0]))
+                if (!markers.Contains(text[0]))
                 {
                     break;
                 }
@@ -80,10 +88,18 @@ public class LineBreakInlineRenderer : NormalizeObjectRenderer<LineBreakInline>
             }
             line.Append(text);
 
-            // The closing delimiters of an emphasis are a part of the line too
-            if (inline.NextSibling is null && inline.Parent is EmphasisInline parent)
+            // Closing delimiters are part of the line too. In a link, the ']'
+            // makes an otherwise empty list marker nonempty.
+            if (inline.NextSibling is null)
             {
-                line.Append(parent.DelimiterChar, parent.DelimiterCount);
+                if (inline.Parent is EmphasisInline parent)
+                {
+                    line.Append(parent.DelimiterChar, parent.DelimiterCount);
+                }
+                else if (inline.Parent is LinkInline)
+                {
+                    line.Append(']');
+                }
             }
         }
 
@@ -104,8 +120,17 @@ public class LineBreakInlineRenderer : NormalizeObjectRenderer<LineBreakInline>
             run++;
         }
 
-        // An empty list item cannot interrupt a paragraph
-        bool IsListMarker(int length) => length < line.Length && line[length].IsSpaceOrTab() && !string.IsNullOrWhiteSpace(line.Substring(length));
+        // Only spaces and tabs count as indentation. Other whitespace is list content.
+        bool HasContent(int offset)
+        {
+            while (offset < line.Length && line[offset].IsSpaceOrTab())
+            {
+                offset++;
+            }
+            return offset < line.Length;
+        }
+
+        bool IsListMarker(int length) => length < line.Length && line[length].IsSpaceOrTab() && HasContent(length + 1);
 
         switch (c)
         {
@@ -125,7 +150,7 @@ public class LineBreakInlineRenderer : NormalizeObjectRenderer<LineBreakInline>
                 return digits + 1 < line.Length && line[digits] == '1' && line[digits + 1] is '.' or ')' && IsListMarker(digits + 2);
             default:
                 // The underline of a setext heading
-                if (c is '-' or '=' && string.IsNullOrWhiteSpace(line.Substring(run)))
+                if (c is '-' or '=' && !HasContent(run))
                 {
                     return true;
                 }

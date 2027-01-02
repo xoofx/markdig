@@ -140,6 +140,9 @@ public class TestNormalize
     // Without the indent, the second line would start a block on its own
     [TestCase("x\n    * a", "x\n    * a")]
     [TestCase("x\n    - a", "x\n    - a")]
+    [TestCase("[x\n    * ](u)", "[x\n    * ](u)")]
+    [TestCase("[x\n    1. ](u)", "[x\n    1. ](u)")]
+    [TestCase("x\n    + \u2003", "x\n    + \u2003")]
     [TestCase("x\n    + a", "x\n    + a")]
     [TestCase("x\n    1. a", "x\n    1. a")]
     [TestCase("x\n    01) a", "x\n    01) a")]
@@ -182,6 +185,7 @@ public class TestNormalize
     [TestCase("x\n    *", "x\n*")]
     [TestCase("x\n    +", "x\n+")]
     [TestCase("x\n    -a", "x\n-a")]
+    [TestCase("[x\n    -](u)", "[x\n-](u)")]
     [TestCase("x\n    1.", "x\n1.")]
     [TestCase("x\n    2. a", "x\n2. a")]
     [TestCase("x\n    10. a", "x\n10. a")]
