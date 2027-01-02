@@ -11,6 +11,8 @@ on:
 
 jobs:
   build:
+    outputs:
+      stable-release: ${{ steps.release.outputs.stable }}
     permissions:
       id-token: write
       actions: write
@@ -24,3 +26,75 @@ jobs:
             6.0
             8.0
             10.0
+
+      # dotnet-releaser publishes with GITHUB_TOKEN, so use this run, not a release event.
+      - name: Identify stable release tags
+        id: release
+        if: github.event_name == 'push' && github.ref_type == 'tag' && github.event.created
+        run: |
+          if [[ "$GITHUB_REF_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "stable=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  deploy-webapp:
+    needs: build
+    if: github.repository == 'xoofx/markdig' && needs.build.outputs.stable-release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    environment:
+      name: markdig-webapp
+      url: https://markdig.azurewebsites.net/api/health
+    concurrency: markdig-webapp
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # MinVer needs the release tag.
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish WebApp
+        working-directory: src
+        run: dotnet publish Markdig.WebApp/Markdig.WebApp.csproj -c Release -o "$RUNNER_TEMP/webapp"
+
+      - name: Prevent an old run from rolling back production
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest=$(gh release view --json tagName --jq .tagName)
+          if [[ "$GITHUB_REF_NAME" != "$latest" ]]; then
+            echo "::error::Expected the latest release ($latest), got $GITHUB_REF_NAME"
+            exit 1
+          fi
+
+      - name: Sign in to Azure with OIDC
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy WebApp
+        uses: azure/webapps-deploy@02a81bead70021f5284939794bcec79c271ab383 # v3
+        with:
+          app-name: markdig
+          resource-group-name: new_resource_group
+          package: ${{ runner.temp }}/webapp
+
+      - name: Verify the deployed Markdig version
+        shell: bash
+        run: |
+          for attempt in {1..18}; do
+            if curl -fsS --max-time 10 https://markdig.azurewebsites.net/api/health |
+              jq -e --arg version "$GITHUB_REF_NAME.0" '.status == "ok" and .version == $version'; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::WebApp did not report a healthy Markdig $GITHUB_REF_NAME"
+          exit 1

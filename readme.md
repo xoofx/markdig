@@ -114,6 +114,8 @@ Contributions are what make the open source community such an amazing place to l
 
 In order to build Markdig, you need to install [.NET 10.0](https://dotnet.microsoft.com/en-us/download)
 
+Stable releases also deploy the [playground WebApp](src/Markdig.WebApp/readme.md) to Azure App Service.
+
 ## License
 
 This software is released under the [BSD-Clause 2 license](https://github.com/lunet-io/markdig/blob/master/license.txt).
