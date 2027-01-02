@@ -689,15 +689,23 @@ asdf
     [Test]
     public void NormalizingManyCodeSpansDoesNotRescanTheParagraph()
     {
-        const int count = 1000;
-        var markdown = string.Join(" ", Enumerable.Repeat("``x``", count));
+        static long RenderAllocations(int count)
+        {
+            var document = Markdown.Parse(string.Join(" ", Enumerable.Repeat("``x``", count)));
+            using var writer = new StringWriter();
+            var renderer = new NormalizeRenderer(writer);
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        var normalized = Markdown.Normalize(markdown);
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            renderer.Render(document);
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
-        Assert.That(normalized, Is.EqualTo(string.Join(" ", Enumerable.Repeat("`x`", count))));
-        Assert.That(allocated, Is.LessThan(5_000_000));
+            Assert.That(writer.ToString(), Is.EqualTo(string.Join(" ", Enumerable.Repeat("`x`", count))));
+            return allocated;
+        }
+
+        // Four times as many spans should cost about 4x, not 16x from walking every prefix.
+        var baseline = RenderAllocations(250);
+        Assert.That(RenderAllocations(1000), Is.LessThan(8 * baseline));
     }
 
     [Test]
