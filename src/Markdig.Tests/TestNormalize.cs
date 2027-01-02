@@ -669,6 +669,29 @@ asdf
         AssertNormalizeKeepsHtml(input, input, new MarkdownPipelineBuilder().Build());
     }
 
+    // Shorter or longer delimiters would match the backticks in the text before the code
+    [TestCase("a ` and ``b``", "a ` and ``b``")]
+    [TestCase("``` `a``b`", "``` `a``b`")]
+    [TestCase("*a `* ``b``", "*a `* ``b``")]
+    [TestCase("[a `](b) ``c``", "[a `](b) ``c``")]
+    [TestCase("a `\n``b``", "a `\n``b``")]
+    [TestCase("[` ``b``", "[` ``b``")]
+    [TestCase("``a`` `", "`a` `")]
+    [TestCase("`a` ``b``", "`a` `b`")]
+    [TestCase("a ``b``", "a `b`")]
+    public void CodeInlineAfterBacktickKeepsDelimiters(string input, string expected)
+    {
+        AssertNormalizeKeepsHtml(input, expected, new MarkdownPipelineBuilder().Build());
+    }
+
+    [TestCase("| ` | ``x`` |\n| --- | --- |\n| a | b |", "| ` | ``x`` |\n| --- | --- |\n| a | b |")]
+    [TestCase("| a | ` |\n| --- | --- |\n| ``x`` | b |", "| a | ` |\n| --- | --- |\n| ``x`` | b |")]
+    [TestCase("| a | ``x`` |\n| --- | --- |\n| a | b |", "| a | `x` |\n| --- | --- |\n| a | b |")]
+    public void CodeInlineAfterBacktickInPipeTableKeepsDelimiters(string input, string expected)
+    {
+        AssertNormalizeKeepsHtml(input, expected, new MarkdownPipelineBuilder().UsePipeTables().Build());
+    }
+
     [Test]
     public void EmphasisInline()
     {
