@@ -18,6 +18,7 @@ public class FootnoteLinkReferenceDefinition : LinkReferenceDefinition
     public FootnoteLinkReferenceDefinition(Footnote footnote)
     {
         Footnote = footnote;
+        AllowFullReference = false;
     }
 
     /// <summary>
