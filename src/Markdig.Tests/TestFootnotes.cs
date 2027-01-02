@@ -40,6 +40,15 @@ public class TestFootnotes
     }
 
     [Test]
+    public void UndefinedCollapsedReferenceDoesNotTakeTheFollowingBrackets()
+    {
+        // As in CommonMark, [][foo] is then a link with an empty text.
+        Assert.That(
+            FirstParagraph("[nope][][foo]\n\n[foo]: /u"),
+            Is.EqualTo("<p>[nope]<a href=\"/u\"></a></p>"));
+    }
+
+    [Test]
     public void FootnoteFollowedByBrackets()
     {
         Assert.That(

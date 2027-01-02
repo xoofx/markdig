@@ -350,7 +350,9 @@ public class LinkInlineParser : InlineParser
         }
 
         string? labelKey = label is null ? null : LinkHelper.GetLabelKey(openParent, label);
-        if (label != null || LinkHelper.TryParseLabel(ref text, true, out label, out labelSpan, out labelKey))
+        // Only a full reference reads a second label. A collapsed reference whose own label
+        // is undefined must not take the brackets that follow it, as in [nope][][^1].
+        if (label != null || (localLabel == LocalLabel.Local && LinkHelper.TryParseLabel(ref text, true, out label, out labelSpan, out labelKey)))
         {
             var labelWithTrivia = new SourceSpan(labelSpan.Start, labelSpan.End);
             if (isLabelSpanLocal)
