@@ -74,6 +74,6 @@ Footnote references become superscript links, and footnote definitions are colle
 ## Rules
 
 - Footnote labels are case-insensitive.
-- Footnote definitions can appear anywhere in the document — they are always rendered at the end.
-- Unused footnote definitions are not rendered.
+- Footnote definitions can appear anywhere in the document. Only referenced footnotes are rendered at the end.
+- If no footnotes are referenced, the HTML output omits the entire footnotes section, including the horizontal rule.
 - Multiple references to the same footnote share the same content.

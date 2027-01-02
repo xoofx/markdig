@@ -11,6 +11,18 @@ public class TestFootnotes
         return html.Split('\n')[0];
     }
 
+    [TestCase("[^1]: Unused", "")]
+    [TestCase("Text\n\n[^1]: Unused", "Text")]
+    [TestCase("Text[^a]\n\n[^b]: Unused\n\n[^a]: Used", "Text[^a]\n\n[^a]: Used")]
+    public void UnusedDefinitionsDoNotChangeHtml(string markdown, string withoutUnused)
+    {
+        var pipeline = new MarkdownPipelineBuilder().UseFootnotes().Build();
+        var expected = Markdown.ToHtml(withoutUnused, pipeline);
+
+        Assert.That(Markdown.ToHtml(markdown, pipeline), Is.EqualTo(expected));
+        Assert.That(Markdown.ToHtml(Markdown.Normalize(markdown, pipeline: pipeline), pipeline), Is.EqualTo(expected));
+    }
+
     [Test]
     public void FootnoteDoesNotConsumePrecedingBrackets()
     {

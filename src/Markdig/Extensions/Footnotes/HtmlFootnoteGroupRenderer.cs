@@ -31,6 +31,11 @@ public class HtmlFootnoteGroupRenderer : HtmlObjectRenderer<FootnoteGroup>
     /// </summary>
     protected override void Write(HtmlRenderer renderer, FootnoteGroup footnotes)
     {
+        if (footnotes.Count == 0)
+        {
+            return;
+        }
+
         renderer.EnsureLine();
         if (renderer.EnableHtmlForBlock)
         {
