@@ -130,6 +130,76 @@ public class PipeTableParser : InlineParser, IPostInlineProcessor
         return true;
     }
 
+    /// <summary>
+    /// Finds the first possible table row. Prose before the header belongs to the same
+    /// paragraph, but its links must not start or end at a pipe.
+    /// </summary>
+    internal int FindTableStart(InlineProcessor processor, string text)
+    {
+        if (!processor.Block!.IsParagraphBlock)
+        {
+            return int.MaxValue;
+        }
+
+        // Every row through the end of the paragraph needs a pipe. The separator
+        // belongs immediately after the header, never on the first line.
+        var lines = processor.LineOffsets;
+        int start = int.MaxValue;
+        // Once a delimiter has been parsed, FindHeaderRow only considers the next line.
+        var table = processor.ParserStates[Index] as TableState;
+        int first = table?.ColumnAndLineDelimiters is { Count: > 0 } delimiters && delimiters[0] is PipeTableDelimiterInline pipe
+            ? pipe.LocalLineIndex : -1;
+        for (int i = lines.Count - 1; i >= 0; i--)
+        {
+            var line = lines[i];
+            if (!LineHasPipe(text, line.Start, line.End - 1))
+            {
+                break;
+            }
+
+            if (!Options.RequireHeaderSeparator)
+            {
+                start = line.Start;
+            }
+            else if (i > 0 && (first < 0 || first == i - 1) && IsHeaderSeparatorLine(text, line.Start, line.End - 1)
+                && IsValidSeparator(text, line.Start, line.End))
+            {
+                var header = lines[i - 1];
+                if (LineHasPipe(text, header.Start, header.End - 1))
+                {
+                    start = header.Start;
+                }
+            }
+        }
+
+        return start;
+    }
+
+    private static bool IsValidSeparator(string text, int start, int end)
+    {
+        var line = new StringSlice(text, start, end - 1);
+        while (!line.IsEmpty)
+        {
+            line.TrimStart();
+            if (line.IsEmpty)
+            {
+                break;
+            }
+
+            // Like FindHeaderRow, allow empty columns between pipes.
+            if (line.CurrentChar != '|' && !TableHelper.ParseColumnHeader(ref line, '-', out _, out _))
+            {
+                return false;
+            }
+            if (!line.IsEmpty && line.CurrentChar != '|')
+            {
+                return false;
+            }
+            line.SkipChar();
+        }
+        return true;
+    }
+
     private static bool IsHeaderSeparatorColonBeforePipe(StringSlice slice)
     {
         if (slice.PeekChar() != '|')

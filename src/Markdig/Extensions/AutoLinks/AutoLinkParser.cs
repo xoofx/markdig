@@ -2,6 +2,7 @@
 // This file is licensed under the BSD-Clause 2 license. 
 // See the license.txt file in the project root for more information.
 
+using Markdig.Extensions.Tables;
 using Markdig.Helpers;
 using Markdig.Parsers;
 using Markdig.Renderers.Html;
@@ -48,7 +49,7 @@ public class AutoLinkParser : InlineParser
     /// </summary>
     public override bool Match(InlineProcessor processor, ref StringSlice slice)
     {
-        return PrecheckMatch(slice) && MatchCore(processor, ref slice);
+        return (PrecheckMatch(slice) || IsStartOfTableCell(processor, slice)) && MatchCore(processor, ref slice);
     }
 
     // The opening characters are common letters, so the literal parser asks for the possible matches where it would
@@ -102,18 +103,7 @@ public class AutoLinkParser : InlineParser
 
     private bool PrecheckMatch(in StringSlice slice)
     {
-        ReadOnlySpan<char> span = slice.AsSpan();
-
-        Debug.Assert(span[0] is 'h' or 'f' or 'm' or 't' or 'w');
-
-        // Precheck URL before the previous char, as it rejects almost every word. These comparisons are almost never
-        // true, which the CPU predicts better than a switch on the first letter.
-        if (!span.StartsWith("https://", StringComparison.Ordinal) &&
-            !span.StartsWith("http://", StringComparison.Ordinal) &&
-            !span.StartsWith("www.", StringComparison.Ordinal) && // We won't match http:/www. or /www.xxx
-            !span.StartsWith("ftp://", StringComparison.Ordinal) &&
-            !span.StartsWith("mailto:", StringComparison.Ordinal) &&
-            !span.StartsWith("tel:", StringComparison.Ordinal))
+        if (!StartsWithLinkPrefix(slice))
         {
             return false;
         }
@@ -121,6 +111,70 @@ public class AutoLinkParser : InlineParser
         // Previous char must be a whitespace or a punctuation
         var previousChar = slice.PeekCharExtra(-1);
         return previousChar.IsWhiteSpaceOrZero() || _validPreviousCharacters.Contains(previousChar);
+    }
+
+    private static bool StartsWithLinkPrefix(in StringSlice slice)
+    {
+        ReadOnlySpan<char> span = slice.AsSpan();
+
+        Debug.Assert(span[0] is 'h' or 'f' or 'm' or 't' or 'w');
+
+        // Precheck URL before the previous char, as it rejects almost every word. These comparisons are almost never
+        // true, which the CPU predicts better than a switch on the first letter.
+        return span.StartsWith("https://", StringComparison.Ordinal) ||
+            span.StartsWith("http://", StringComparison.Ordinal) ||
+            span.StartsWith("www.", StringComparison.Ordinal) || // We won't match http:/www. or /www.xxx
+            span.StartsWith("ftp://", StringComparison.Ordinal) ||
+            span.StartsWith("mailto:", StringComparison.Ordinal) ||
+            span.StartsWith("tel:", StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A link can follow the pipe that starts its table cell without a space.
+    /// </summary>
+    private bool IsStartOfTableCell(InlineProcessor processor, in StringSlice slice)
+    {
+        if (slice.PeekCharExtra(-1) != '|' || !StartsWithLinkPrefix(slice))
+        {
+            return false;
+        }
+
+        // With the GFM rules each cell is a leaf block, otherwise the cells are made from the inlines of a paragraph
+        return processor.Block!.Parser is GfmPipeTableParser
+            ? processor.Inline is null
+            : processor.Inline is PipeTableDelimiterInline && IsInPipeTable(processor, slice);
+    }
+
+    private bool IsInPipeTable(InlineProcessor processor, in StringSlice slice)
+    {
+        var state = GetState(processor);
+        int start = state.TableStart ??= processor.Parsers.FindExact<PipeTableParser>()?.FindTableStart(processor, slice.Text) ?? int.MaxValue;
+        return slice.Start >= start;
+    }
+
+    /// <summary>
+    /// Gets the end of the text that a link can use: a link in a table ends before the pipe that ends its cell.
+    /// </summary>
+    private int GetMaximumLinkEnd(InlineProcessor processor, in StringSlice slice)
+    {
+        bool isEscaped = false;
+        for (int i = slice.Start; i <= slice.End; i++)
+        {
+            char c = slice.Text[i];
+            if (LinkHelper.IsEndOfUri(c, isAutoLink: true))
+            {
+                break;
+            }
+
+            if (c == '|' && !isEscaped)
+            {
+                return IsInPipeTable(processor, slice) ? i - 1 : slice.End;
+            }
+
+            isEscaped = c == '\\' && !isEscaped;
+        }
+
+        return slice.End;
     }
 
     private bool MatchCore(InlineProcessor processor, ref StringSlice slice)
@@ -138,10 +192,12 @@ public class AutoLinkParser : InlineParser
         }
 
         // Parse URL
-        if (!LinkHelper.TryParseUrl(ref slice, out string? link, out _, true))
+        var urlSlice = new StringSlice(slice.Text, slice.Start, GetMaximumLinkEnd(processor, slice));
+        if (!LinkHelper.TryParseUrl(ref urlSlice, out string? link, out _, true))
         {
             return false;
         }
+        slice.Start = urlSlice.Start;
 
         // If we have any pending emphasis, remove any pending emphasis characters from the end of the link
         if (pendingEmphasis.Length > 0)
@@ -233,7 +289,10 @@ public class AutoLinkParser : InlineParser
             _ => 0
         };
 
-        inline.Span.End = inline.Span.Start + link.Length - 1;
+        // A GFM cell may have removed pipe escapes before inline parsing.
+        inline.Span.End = processor.PreciseSourceLocation
+            ? processor.GetSourcePosition(startPosition + link.Length - 1)
+            : inline.Span.Start + link.Length - 1;
         inline.UrlSpan = inline.Span;
         inline.AppendChild(new LiteralInline()
         {
@@ -306,14 +365,14 @@ public class AutoLinkParser : InlineParser
         // result: the inlines before it do not change while the leaf is parsed, so a paragraph full of links is
         // walked once instead of once per link. The start of a walk that is later moved into a closed link is not
         // reached any more, and the walk then goes on to the start of the leaf.
-        var previousWalk = processor.ParserStates[Index] as HtmlLinkWalk;
+        var state = GetState(processor);
         bool isInsideHtmlLink = false;
         var currentInline = startInline;
         while (currentInline != null)
         {
-            if (previousWalk is not null && ReferenceEquals(currentInline, previousWalk.Start))
+            if (ReferenceEquals(currentInline, state.HtmlLinkWalkStart))
             {
-                isInsideHtmlLink = previousWalk.IsInsideHtmlLink;
+                isInsideHtmlLink = state.IsInsideHtmlLink;
                 break;
             }
 
@@ -337,17 +396,30 @@ public class AutoLinkParser : InlineParser
             currentInline = currentInline.PreviousSibling ?? currentInline.Parent;
         }
 
-        previousWalk ??= new HtmlLinkWalk();
-        previousWalk.Start = startInline;
-        previousWalk.IsInsideHtmlLink = isInsideHtmlLink;
-        processor.ParserStates[Index] = previousWalk;
+        state.HtmlLinkWalkStart = startInline;
+        state.IsInsideHtmlLink = isInsideHtmlLink;
         return isInsideHtmlLink;
     }
 
-    private sealed class HtmlLinkWalk
+    private LeafState GetState(InlineProcessor processor)
     {
-        public Inline? Start;
+        if (processor.ParserStates[Index] is not LeafState state)
+        {
+            processor.ParserStates[Index] = state = new LeafState();
+        }
+
+        return state;
+    }
+
+    /// <summary>
+    /// What is known about the leaf block being parsed.
+    /// </summary>
+    private sealed class LeafState
+    {
+        public Inline? HtmlLinkWalkStart;
 
         public bool IsInsideHtmlLink;
+
+        public int? TableStart;
     }
 }

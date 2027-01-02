@@ -29,6 +29,103 @@ public class TestAutoLinks
         Assert.That(html, Is.EqualTo(expected).IgnoreWhiteSpace);
     }
 
+    // A link in a table ends before the pipe that ends its cell, and can follow the pipe that starts it.
+    [TestCase("|https://a.com/b|c|", "https://a.com/b", "c")]
+    [TestCase("| https://a.com/b|c|", "https://a.com/b", "c")]
+    [TestCase("|https://a.com|c|", "https://a.com", "c")]
+    [TestCase("https://a.com/b|c", "https://a.com/b", "c")]
+    [TestCase("https://a.com/b\u00a0d|c", "https://a.com/b\u00a0d", "c")]
+    [TestCase("|**https://a.com/b**|c|", "**https://a.com/b**", "c")]
+    [TestCase("|(https://a.com/b_(c)).|c|", "(https://a.com/b_(c)).", "c")]
+    [TestCase("|https://a.com/b|www.c.com|", "https://a.com/b", "www.c.com")]
+    [TestCase("|mailto:a@b.com|tel:+123|", "mailto:a@b.com", "tel:+123")]
+    [TestCase("|c|https://a.com/b|", "c", "https://a.com/b")]
+    [TestCase("|c|see https://a.com/b|", "c", "see https://a.com/b")]
+    public void TestLinksInPipeTableWithoutSpaces(string row, string first, string second)
+    {
+        foreach (var useGfmRules in new[] { false, true })
+        {
+            var pipeline = new MarkdownPipelineBuilder()
+                .UsePipeTables(new PipeTableOptions { UseGfmRules = useGfmRules })
+                .UseAutoLinks()
+                .Build();
+            var cells = new[] { Markdown.ToHtml(first, pipeline), Markdown.ToHtml(second, pipeline) }
+                .Select(html => html.Trim().Replace("<p>", "").Replace("</p>", "")).ToArray();
+
+            foreach (var newLine in new[] { "\n", "\r\n" })
+            {
+                // Once as the body and once as the header of the table
+                Assert.That(Markdown.ToHtml($"x|y{newLine}-|-{newLine}{row}", pipeline), Is.EqualTo(
+                    "<table>\n<thead>\n<tr>\n<th>x</th>\n<th>y</th>\n</tr>\n</thead>\n" +
+                    $"<tbody>\n<tr>\n<td>{cells[0]}</td>\n<td>{cells[1]}</td>\n</tr>\n</tbody>\n</table>\n"));
+                Assert.That(Markdown.ToHtml($"{row}{newLine}-|-", pipeline), Is.EqualTo(
+                    $"<table>\n<thead>\n<tr>\n<th>{cells[0]}</th>\n<th>{cells[1]}</th>\n</tr>\n</thead>\n</table>\n"));
+            }
+        }
+    }
+
+    [TestCase("a https://a.com/b|c d")]
+    [TestCase("a\nhttps://a.com/b|c")]
+    [TestCase("# https://a.com/b|c\n-|-")]
+    [TestCase("-|-\nSee https://a.com/b|c")]
+    [TestCase("https://a.com/b|c\n-::|-")]
+    [TestCase("a|b\n-|-\nhttps://a.com/b|c\nprose")]
+    [TestCase("https://a.com/b|c\r\nplain\r\na|b\r\n-|-")]
+    [TestCase("https://a.com/b|c\nx|y\n-|-")]
+    [TestCase("a|b\nx|y\n-|-\nsee https://a.com/b|c")]
+    public void TestPipeOutsideTableStaysInLink(string markdown)
+    {
+        var pipeline = new MarkdownPipelineBuilder().UsePipeTables().UseAutoLinks().Build();
+
+        Assert.That(Markdown.ToHtml(markdown, pipeline), Does.Contain("<a href=\"https://a.com/b%7Cc\">https://a.com/b|c</a>"));
+    }
+
+    [Test]
+    public void LinkInProseBeforeTableKeepsPipe()
+    {
+        var pipeline = new MarkdownPipelineBuilder().UsePipeTables().UseAutoLinks().Build();
+        var html = Markdown.ToHtml("https://a.com/b|c\r\nplain\r\na|b\r\n-|-\r\nhttps://a.com/d|e", pipeline);
+
+        Assert.That(html, Does.Contain("href=\"https://a.com/b%7Cc\""));
+        Assert.That(html, Does.Contain("<td><a href=\"https://a.com/d\">https://a.com/d</a></td>\n<td>e</td>"));
+    }
+
+    [Test]
+    public void EscapedPipeInGfmAutoLinkKeepsSourceSpan()
+    {
+        const string markdown = "a|b\n-|-\n|https://a.com/b\\|d|c|";
+        var pipeline = new MarkdownPipelineBuilder().UsePipeTables(new PipeTableOptions { UseGfmRules = true })
+            .UseAutoLinks().Build();
+        var link = Markdown.Parse(markdown, pipeline).Descendants<LinkInline>().Single();
+
+        Assert.That(link.Url, Is.EqualTo("https://a.com/b|d"));
+        Assert.That(markdown.Substring(link.Span.Start, link.Span.Length), Is.EqualTo("https://a.com/b\\|d"));
+        Assert.That(link.UrlSpan, Is.EqualTo(link.Span));
+    }
+
+    [Test]
+    public void EscapedPipeInGfmAutoLinkStaysInCellWhenNormalized()
+    {
+        const string markdown = "a|b\n-|-\n|https://a.com/b\\|d|c|";
+        var pipeline = new MarkdownPipelineBuilder().UsePipeTables(new PipeTableOptions { UseGfmRules = true })
+            .UseAutoLinks().Build();
+        var normalized = Markdown.Normalize(markdown, new Renderers.Normalize.NormalizeOptions { ExpandAutoLinks = false }, pipeline);
+
+        Assert.That(Markdown.ToHtml(normalized, pipeline), Is.EqualTo(Markdown.ToHtml(markdown, pipeline)));
+    }
+
+    [Test]
+    public void TestLinkInPipeTableWithoutHeaderSeparator()
+    {
+        var pipeline = new MarkdownPipelineBuilder()
+            .UsePipeTables(new PipeTableOptions { RequireHeaderSeparator = false })
+            .UseAutoLinks()
+            .Build();
+
+        Assert.That(Markdown.ToHtml("https://a.com/b|c", pipeline), Is.EqualTo(
+            "<table>\n<tbody>\n<tr>\n<td><a href=\"https://a.com/b\">https://a.com/b</a></td>\n<td>c</td>\n</tr>\n</tbody>\n</table>\n"));
+    }
+
     // https://github.com/xoofx/markdig/issues/668
     // A heading's implicit reference must not resolve inside another still-open
     // link bracket, which would break the outer link.

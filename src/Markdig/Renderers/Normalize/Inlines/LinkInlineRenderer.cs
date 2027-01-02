@@ -19,7 +19,7 @@ public class LinkInlineRenderer : NormalizeObjectRenderer<LinkInline>
     {
         if (link.IsAutoLink && !renderer.Options.ExpandAutoLinks)
         {
-            renderer.Write(link.Url);
+            renderer.Write(renderer.EscapeTablePipes ? link.Url?.Replace("|", "\\|") : link.Url);
             return;
         }
 

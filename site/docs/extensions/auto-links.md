@@ -30,6 +30,8 @@ Check out https://github.com/xoofx/markdig for more info.
 
 Visit www.example.com for details.
 
+In a [pipe table](tables.md), spaces around a link are optional. For example, `|https://example.com|next|` puts the link and `next` in separate cells. Escape a pipe inside a cell as `\|`.
+
 ## HTML output
 
 ```html
